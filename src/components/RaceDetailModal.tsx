@@ -73,8 +73,13 @@ export function RaceDetailModal({
         sprintOrder: round.isSprintWeekend ? sprintOrder : [],
       });
       setEditing(false);
-    } catch {
-      setError('Failed to save classification. Check your admin access.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      if (msg.includes('permission') || msg.includes('insufficient')) {
+        setError('Permission denied. Confirm you are signed in as the owner or an added editor.');
+      } else {
+        setError('Failed to save classification. Please try again.');
+      }
     } finally {
       setSaving(false);
     }

@@ -166,7 +166,7 @@ service cloud.firestore {
 
     // Race results: public read for published rounds; admin write
     match /raceResults/{roundId} {
-      allow get: if isValidId(roundId) && (existing().published == true || isAdmin());
+      allow get: if isValidId(roundId) && (isAdmin() || (resource != null && resource.data.published == true));
       allow list: if existing().published == true || isAdmin();
       allow create: if isAdmin() && isValidId(roundId) && isValidRaceResult(incoming()) &&
         incoming().roundId == roundId &&

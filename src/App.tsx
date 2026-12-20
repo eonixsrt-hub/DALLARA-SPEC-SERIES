@@ -408,10 +408,12 @@ function AppInner() {
     if (!user || !isAdmin) return;
     const path = `raceResults/${payload.roundId}`;
     const ref = doc(db, 'raceResults', payload.roundId);
-    const existing = resultsByRound[payload.roundId];
+    let docExists = false;
 
     try {
-      if (existing) {
+      const snap = await getDoc(ref);
+      docExists = snap.exists();
+      if (docExists) {
         await updateDoc(ref, {
           published: payload.published,
           poleDriverId: payload.poleDriverId,
@@ -448,7 +450,7 @@ function AppInner() {
     } catch (error) {
       handleFirestoreError(
         error,
-        existing ? OperationType.UPDATE : OperationType.CREATE,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
         path
       );
     }
