@@ -1,0 +1,855 @@
+import { User } from 'firebase/auth';
+import {
+  Check,
+  Crown,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  DRIVERS,
+  getDriverById,
+  getTeamById,
+  TEAMS,
+} from '../data/leagueData';
+import {
+  computeFantasySquadScore,
+  RACE_POINTS,
+  SPRINT_POINTS,
+} from '../lib/scoring';
+import { FANTASY_BUDGET, FantasyTeam } from '../types/league';
+import { PageBanner } from './PageBanner';
+import { TeamLogo } from './TeamLogo';
+
+interface FantasyPageProps {
+  user: User | null;
+  mySquad: FantasyTeam | null;
+  leaderboard: FantasyTeam[];
+  driverFantasyPointsMap: Record<string, number>;
+  constructorFantasyPointsMap: Record<string, number>;
+  onSignIn: () => void;
+  onSaveSquad: (data: {
+    managerName: string;
+    teamName: string;
+    driverIds: string[];
+    constructorId: string;
+    captainDriverId: string;
+    publicLeaderboard: boolean;
+  }) => Promise<void>;
+  onDeleteSquad: () => Promise<void>;
+}
+
+type FantasyTab = 'builder' | 'leaderboard' | 'rules';
+
+export function FantasyPage({
+  user,
+  mySquad,
+  leaderboard,
+  driverFantasyPointsMap,
+  constructorFantasyPointsMap,
+  onSignIn,
+  onSaveSquad,
+  onDeleteSquad,
+}: FantasyPageProps) {
+  const [tab, setTab] = useState<FantasyTab>('builder');
+  const [teamFilter, setTeamFilter] = useState<string>('all');
+
+  const [teamName, setTeamName] = useState(mySquad?.teamName || '');
+  const [managerName, setManagerName] = useState(
+    mySquad?.managerName || user?.displayName?.slice(0, 32) || ''
+  );
+  const [selectedDrivers, setSelectedDrivers] = useState<string[]>(
+    mySquad?.driverIds || []
+  );
+  const [selectedConstructor, setSelectedConstructor] = useState<string>(
+    mySquad?.constructorId || ''
+  );
+  const [captainId, setCaptainId] = useState<string>(
+    mySquad?.captainDriverId || ''
+  );
+  const [publicLeaderboard, setPublicLeaderboard] = useState<boolean>(
+    mySquad?.publicLeaderboard ?? true
+  );
+
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (mySquad) {
+      setTeamName(mySquad.teamName);
+      setManagerName(mySquad.managerName);
+      setSelectedDrivers(mySquad.driverIds);
+      setSelectedConstructor(mySquad.constructorId);
+      setCaptainId(mySquad.captainDriverId);
+      setPublicLeaderboard(mySquad.publicLeaderboard);
+    } else if (user?.displayName && !managerName) {
+      setManagerName(user.displayName.slice(0, 32));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mySquad, user?.uid]);
+
+  const totalCost = useMemo(() => {
+    let sum = 0;
+    for (const dId of selectedDrivers) {
+      sum += getDriverById(dId)?.fantasyPrice ?? 0;
+    }
+    if (selectedConstructor) {
+      sum += getTeamById(selectedConstructor)?.fantasyPrice ?? 0;
+    }
+    return Number(sum.toFixed(1));
+  }, [selectedDrivers, selectedConstructor]);
+
+  const remainingBudget = Number((FANTASY_BUDGET - totalCost).toFixed(1));
+
+  const projectedScore = useMemo(() => {
+    let pts = 0;
+    for (const dId of selectedDrivers) {
+      const base = driverFantasyPointsMap[dId] ?? 0;
+      pts += dId === captainId ? base * 2 : base;
+    }
+    if (selectedConstructor) {
+      pts += constructorFantasyPointsMap[selectedConstructor] ?? 0;
+    }
+    return pts;
+  }, [
+    selectedDrivers,
+    selectedConstructor,
+    captainId,
+    driverFantasyPointsMap,
+    constructorFantasyPointsMap,
+  ]);
+
+  const rankedLeaderboard = useMemo(() => {
+    return leaderboard
+      .map((entry) => ({
+        entry,
+        score: computeFantasySquadScore(
+          entry,
+          driverFantasyPointsMap,
+          constructorFantasyPointsMap
+        ),
+      }))
+      .sort((a, b) => b.score - a.score);
+  }, [leaderboard, driverFantasyPointsMap, constructorFantasyPointsMap]);
+
+  const toggleDriver = (driverId: string) => {
+    setFeedback(null);
+    if (selectedDrivers.includes(driverId)) {
+      const next = selectedDrivers.filter((id) => id !== driverId);
+      setSelectedDrivers(next);
+      if (captainId === driverId) {
+        setCaptainId(next[0] || '');
+      }
+      return;
+    }
+    if (selectedDrivers.length >= 3) {
+      setFeedback({
+        type: 'error',
+        text: 'Remove one driver first — your squad holds exactly 3 drivers.',
+      });
+      return;
+    }
+    const driver = getDriverById(driverId);
+    if (!driver) return;
+    if (totalCost + driver.fantasyPrice > FANTASY_BUDGET + 0.001) {
+      setFeedback({
+        type: 'error',
+        text: `Adding ${driver.name} exceeds your $100.0M budget cap.`,
+      });
+      return;
+    }
+    const next = [...selectedDrivers, driverId];
+    setSelectedDrivers(next);
+    if (!captainId) setCaptainId(driverId);
+  };
+
+  const selectConstructor = (teamId: string) => {
+    setFeedback(null);
+    if (selectedConstructor === teamId) {
+      setSelectedConstructor('');
+      return;
+    }
+    const team = getTeamById(teamId);
+    if (!team) return;
+    const oldPrice = selectedConstructor
+      ? getTeamById(selectedConstructor)?.fantasyPrice ?? 0
+      : 0;
+    if (totalCost - oldPrice + team.fantasyPrice > FANTASY_BUDGET + 0.001) {
+      setFeedback({
+        type: 'error',
+        text: `Selecting ${team.name} exceeds your $100.0M budget cap.`,
+      });
+      return;
+    }
+    setSelectedConstructor(teamId);
+  };
+
+  const handleSave = async () => {
+    setFeedback(null);
+    if (!user) {
+      onSignIn();
+      return;
+    }
+    if (teamName.trim().length < 2 || teamName.trim().length > 48) {
+      setFeedback({
+        type: 'error',
+        text: 'Enter a squad name between 2 and 48 characters.',
+      });
+      return;
+    }
+    if (managerName.trim().length < 2 || managerName.trim().length > 40) {
+      setFeedback({
+        type: 'error',
+        text: 'Enter a manager handle between 2 and 40 characters.',
+      });
+      return;
+    }
+    if (selectedDrivers.length !== 3) {
+      setFeedback({
+        type: 'error',
+        text: 'Select exactly 3 drivers to complete your lineup.',
+      });
+      return;
+    }
+    if (!selectedConstructor) {
+      setFeedback({
+        type: 'error',
+        text: 'Select 1 constructor to complete your lineup.',
+      });
+      return;
+    }
+    const finalCaptain = selectedDrivers.includes(captainId)
+      ? captainId
+      : selectedDrivers[0];
+
+    setSaving(true);
+    try {
+      await onSaveSquad({
+        managerName: managerName.trim(),
+        teamName: teamName.trim(),
+        driverIds: selectedDrivers,
+        constructorId: selectedConstructor,
+        captainDriverId: finalCaptain,
+        publicLeaderboard,
+      });
+      setCaptainId(finalCaptain);
+      setFeedback({
+        type: 'success',
+        text: 'Fantasy lineup saved to Season 1 leaderboard.',
+      });
+    } catch {
+      setFeedback({
+        type: 'error',
+        text: 'Could not save your lineup. Please verify you are signed in with a verified email.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setFeedback(null);
+    setSaving(true);
+    try {
+      await onDeleteSquad();
+      setSelectedDrivers([]);
+      setSelectedConstructor('');
+      setCaptainId('');
+      setTeamName('');
+      setFeedback({ type: 'success', text: 'Fantasy lineup removed.' });
+    } catch {
+      setFeedback({ type: 'error', text: 'Unable to delete lineup.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const marketDrivers = DRIVERS.filter((d) =>
+    teamFilter === 'all' ? true : d.teamId === teamFilter
+  );
+
+  return (
+    <div className="space-y-8">
+      <PageBanner
+        kicker="Season 1 · $100.0M Salary Cap · 3 Drivers + 1 Constructor"
+        title="Fantasy"
+        subtitle="Build your Dallara SF23 lineup inside budget, name your 2× Captain, and compete on the live leaderboard."
+        rightSlot={
+          <div className="flex items-center gap-1 p-1 bg-[#0A0B0E]/85 border border-white/12 rounded-sm">
+            {(
+              [
+                { id: 'builder', label: 'MY TEAM' },
+                { id: 'leaderboard', label: 'LEADERBOARD' },
+                { id: 'rules', label: 'RULES' },
+              ] as { id: FantasyTab; label: string }[]
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`px-4 py-2 font-display italic font-bold text-xs tracking-[0.06em] rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
+                  tab === item.id
+                    ? 'bg-[#FF6B00] text-white'
+                    : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
+
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-8">
+
+        {/* MY TEAM BUILDER */}
+        {tab === 'builder' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left column: Squad panel */}
+            <div className="lg:col-span-5 border border-white/8 bg-[#13161D] rounded-lg p-6 space-y-6 lg:sticky lg:top-24">
+              <div className="flex items-baseline justify-between border-b border-white/8 pb-4">
+                <div>
+                  <p className="text-xs text-[#9AA3B2]">Budget Remaining</p>
+                  <p
+                    className={`font-display text-4xl font-bold font-mono-num ${
+                      remainingBudget < 0 ? 'text-[#FF6B00]' : 'text-[#F5F7FA]'
+                    }`}
+                  >
+                    ${remainingBudget.toFixed(1)}M
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-[#9AA3B2]">Live Points</p>
+                  <p className="font-display text-4xl font-bold font-mono-num text-[#F5F7FA]">
+                    {projectedScore}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="fantasy-team-name"
+                    className="block text-xs text-[#9AA3B2] mb-1.5"
+                  >
+                    Squad Name
+                  </label>
+                  <input
+                    id="fantasy-team-name"
+                    type="text"
+                    maxLength={48}
+                    value={teamName}
+                    onChange={(e) => setTeamName(e.target.value)}
+                    placeholder="e.g. Apex SF23"
+                    className="w-full px-3 py-2 bg-[#0B0D11] border border-white/12 rounded-md text-sm text-[#F5F7FA] placeholder:text-[#6B7485] focus:outline-none focus:border-[#FF6B00]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="fantasy-manager-name"
+                    className="block text-xs text-[#9AA3B2] mb-1.5"
+                  >
+                    Manager Handle
+                  </label>
+                  <input
+                    id="fantasy-manager-name"
+                    type="text"
+                    maxLength={40}
+                    value={managerName}
+                    onChange={(e) => setManagerName(e.target.value)}
+                    placeholder="Public handle"
+                    className="w-full px-3 py-2 bg-[#0B0D11] border border-white/12 rounded-md text-sm text-[#F5F7FA] placeholder:text-[#6B7485] focus:outline-none focus:border-[#FF6B00]"
+                  />
+                </div>
+              </div>
+
+              {/* 3 Driver slots */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs text-[#9AA3B2]">
+                  <span>Drivers ({selectedDrivers.length} / 3)</span>
+                  <span>Tap crown for 2× Captain</span>
+                </div>
+                {[0, 1, 2].map((slotIdx) => {
+                  const driverId = selectedDrivers[slotIdx];
+                  const driver = driverId ? getDriverById(driverId) : undefined;
+                  const team = driver ? getTeamById(driver.teamId) : undefined;
+                  const isCaptain = Boolean(driver && driver.id === captainId);
+
+                  return (
+                    <div
+                      key={slotIdx}
+                      className="flex items-center justify-between p-3 bg-[#0B0D11] border border-white/8 rounded-md min-h-[60px]"
+                    >
+                      {driver && team ? (
+                        <>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className="w-2.5 h-8 rounded-[2px] shrink-0 border border-white/15"
+                              style={{ backgroundColor: team.primaryColor }}
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#F5F7FA] truncate">
+                                {driver.name}
+                              </p>
+                              <p className="text-xs text-[#9AA3B2]">
+                                {team.name} ·{' '}
+                                <span className="font-mono-num">
+                                  ${driver.fantasyPrice.toFixed(1)}M
+                                </span>{' '}
+                                ·{' '}
+                                <span className="font-mono-num">
+                                  {(driverFantasyPointsMap[driver.id] ?? 0) *
+                                    (isCaptain ? 2 : 1)}{' '}
+                                  pts
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setCaptainId(driver.id)}
+                              title="Set 2× Captain"
+                              aria-label={`Set ${driver.name} as 2x captain`}
+                              className={`px-2 py-1.5 rounded-sm text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                                isCaptain
+                                  ? 'bg-[#FF6B00] text-white'
+                                  : 'bg-[#1A1E27] text-[#9AA3B2] hover:text-white'
+                              }`}
+                            >
+                              <Crown className="w-3.5 h-3.5" />
+                              2×
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleDriver(driver.id)}
+                              aria-label={`Remove ${driver.name}`}
+                              className="p-1.5 text-[#9AA3B2] hover:text-[#FF6B00] transition-colors cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-xs text-[#6B7485]">
+                          Driver slot {slotIdx + 1} — pick from market
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Constructor slot */}
+              <div className="space-y-2.5">
+                <p className="text-xs text-[#9AA3B2]">
+                  Constructor ({selectedConstructor ? 1 : 0} / 1)
+                </p>
+                <div className="flex items-center justify-between p-3 bg-[#0B0D11] border border-white/8 rounded-md min-h-[60px]">
+                  {selectedConstructor && getTeamById(selectedConstructor) ? (
+                    (() => {
+                      const team = getTeamById(selectedConstructor)!;
+                      return (
+                        <>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <TeamLogo team={team} size="sm" />
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#F5F7FA] truncate">
+                                {team.name}
+                              </p>
+                              <p className="text-xs text-[#9AA3B2]">
+                                <span className="font-mono-num">
+                                  ${team.fantasyPrice.toFixed(1)}M
+                                </span>{' '}
+                                ·{' '}
+                                <span className="font-mono-num">
+                                  {constructorFantasyPointsMap[team.id] ?? 0} pts
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedConstructor('')}
+                            aria-label={`Remove ${team.name}`}
+                            className="p-1.5 text-[#9AA3B2] hover:text-[#FF6B00] transition-colors cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </>
+                      );
+                    })()
+                  ) : (
+                    <span className="text-xs text-[#6B7485]">
+                      Constructor slot — pick one team
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2.5 text-xs text-[#C7CEDB] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={publicLeaderboard}
+                  onChange={(e) => setPublicLeaderboard(e.target.checked)}
+                  className="accent-[#FF6B00] w-4 h-4 rounded-sm"
+                />
+                Show my squad on the public leaderboard (handle only, no email)
+              </label>
+
+              {feedback && (
+                <p
+                  role="status"
+                  className={`text-xs px-3 py-2.5 rounded-md border ${
+                    feedback.type === 'success'
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                      : 'bg-[#FF6B00]/10 border-[#FF6B00]/30 text-orange-200'
+                  }`}
+                >
+                  {feedback.text}
+                </p>
+              )}
+
+              <div className="flex items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSave}
+                  className="flex-1 py-3 bg-[#FF6B00] text-white text-sm font-semibold rounded-md hover:bg-[#E05E00] disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  {!user
+                    ? 'Sign In to Save Squad'
+                    : saving
+                    ? 'Saving...'
+                    : mySquad
+                    ? 'Update Squad'
+                    : 'Save Squad'}
+                </button>
+                {mySquad && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleDelete}
+                    aria-label="Delete saved squad"
+                    className="p-3 border border-white/15 text-[#9AA3B2] hover:text-[#FF6B00] hover:border-[#FF6B00]/40 rounded-md transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Right column: Market */}
+            <div className="lg:col-span-7 space-y-8">
+              {/* Constructors market */}
+              <div className="space-y-4">
+                <h2 className="font-display text-2xl font-bold text-[#F5F7FA] border-b border-white/10 pb-2">
+                  Constructors Market
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {TEAMS.map((team) => {
+                    const picked = selectedConstructor === team.id;
+                    return (
+                      <button
+                        key={team.id}
+                        type="button"
+                        onClick={() => selectConstructor(team.id)}
+                        className={`text-left border rounded-md overflow-hidden transition-colors cursor-pointer ${
+                          picked
+                            ? 'border-[#FF6B00] bg-[#1A1E27]'
+                            : 'border-white/8 bg-[#13161D] hover:border-white/25'
+                        }`}
+                      >
+                        <div className="flex h-1.5 w-full">
+                          <span
+                            className="flex-1"
+                            style={{ backgroundColor: team.primaryColor }}
+                          />
+                          <span
+                            className="flex-1"
+                            style={{ backgroundColor: team.secondaryColor }}
+                          />
+                          {team.tertiaryColor && (
+                            <span
+                              className="flex-1"
+                              style={{ backgroundColor: team.tertiaryColor }}
+                            />
+                          )}
+                        </div>
+                        <div className="p-4 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <TeamLogo team={team} size="sm" />
+                            <div className="min-w-0">
+                              <p className="font-display italic font-bold text-xl uppercase text-[#F5F7FA] leading-none truncate">
+                                {team.name}
+                              </p>
+                              <p className="text-xs text-[#9AA3B2] mt-1">
+                                <span className="font-mono-num">
+                                  ${team.fantasyPrice.toFixed(1)}M
+                                </span>{' '}
+                                ·{' '}
+                                <span className="font-mono-num">
+                                  {constructorFantasyPointsMap[team.id] ?? 0} pts
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`w-7 h-7 rounded-sm flex items-center justify-center shrink-0 ${
+                              picked
+                                ? 'bg-[#FF6B00] text-white'
+                                : 'bg-[#0B0D11] text-[#9AA3B2] border border-white/10'
+                            }`}
+                          >
+                            {picked ? (
+                              <Check className="w-4 h-4" />
+                            ) : (
+                              <Plus className="w-4 h-4" />
+                            )}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Drivers market */}
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-2">
+                  <h2 className="font-display text-2xl font-bold text-[#F5F7FA]">
+                    Drivers Market
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setTeamFilter('all')}
+                      className={`px-2.5 py-1 text-xs rounded-sm cursor-pointer ${
+                        teamFilter === 'all'
+                          ? 'bg-[#1A1E27] text-[#F5F7FA]'
+                          : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
+                      }`}
+                    >
+                      All
+                    </button>
+                    {TEAMS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTeamFilter(t.id)}
+                        className={`px-2.5 py-1 text-xs rounded-sm cursor-pointer ${
+                          teamFilter === t.id
+                            ? 'bg-[#1A1E27] text-[#F5F7FA]'
+                            : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
+                        }`}
+                      >
+                        {t.shortName}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border border-white/8 bg-[#13161D] rounded-lg divide-y divide-white/8">
+                  {marketDrivers.map((driver) => {
+                    const team = TEAMS.find((t) => t.id === driver.teamId)!;
+                    const picked = selectedDrivers.includes(driver.id);
+                    const pts = driverFantasyPointsMap[driver.id] ?? 0;
+
+                    return (
+                      <div
+                        key={driver.id}
+                        className="flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-white/[0.02] transition-colors"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
+                            style={{ backgroundColor: team.primaryColor }}
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#F5F7FA] truncate">
+                              {driver.name}
+                            </p>
+                            <p className="text-xs text-[#9AA3B2] truncate">
+                              {team.name} · {driver.role}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-5 shrink-0">
+                          <span className="hidden sm:inline font-mono-num text-xs text-[#9AA3B2]">
+                            {pts} pts
+                          </span>
+                          <span className="font-mono-num text-sm font-semibold text-[#F5F7FA] w-16 text-right">
+                            ${driver.fantasyPrice.toFixed(1)}M
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleDriver(driver.id)}
+                            className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
+                              picked
+                                ? 'bg-[#FF6B00] text-white'
+                                : 'bg-[#1A1E27] text-[#F5F7FA] border border-white/15 hover:border-white/30'
+                            }`}
+                          >
+                            {picked ? 'Picked' : 'Add'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* LEADERBOARD */}
+        {tab === 'leaderboard' && (
+          <div className="border border-white/8 bg-[#13161D] rounded-lg overflow-x-auto">
+            {rankedLeaderboard.length === 0 ? (
+              <div className="p-12 text-center">
+                <p className="font-display text-2xl font-bold text-[#F5F7FA] mb-2">
+                  No squads entered yet
+                </p>
+                <p className="text-sm text-[#9AA3B2] mb-6 max-w-md mx-auto">
+                  Sign in and save your Season 1 lineup in the My Team tab to claim the top spot on the league table.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTab('builder')}
+                  className="px-5 py-2.5 bg-[#FF6B00] text-white text-sm font-semibold rounded-md hover:bg-[#E05E00] transition-colors cursor-pointer"
+                >
+                  Build My Squad
+                </button>
+              </div>
+            ) : (
+              <table className="w-full text-sm text-left min-w-[680px]">
+                <thead className="border-b border-white/10 text-xs text-[#9AA3B2]">
+                  <tr>
+                    <th className="py-3.5 px-5 font-medium w-16">Rank</th>
+                    <th className="py-3.5 px-4 font-medium">Squad</th>
+                    <th className="py-3.5 px-4 font-medium">Manager</th>
+                    <th className="py-3.5 px-4 font-medium">Constructor</th>
+                    <th className="py-3.5 px-4 font-medium">2× Captain</th>
+                    <th className="py-3.5 px-5 font-medium text-right">Pts</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/8">
+                  {rankedLeaderboard.map(({ entry, score }, idx) => {
+                    const ctor = getTeamById(entry.constructorId);
+                    const cap = getDriverById(entry.captainDriverId);
+                    const isMine = user?.uid === entry.ownerId;
+                    return (
+                      <tr
+                        key={entry.ownerId}
+                        className={isMine ? 'bg-[#FF6B00]/8' : 'hover:bg-white/[0.02]'}
+                      >
+                        <td className="py-3.5 px-5 font-mono-num text-[#9AA3B2]">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3.5 px-4 font-semibold text-[#F5F7FA]">
+                          {entry.teamName}
+                          {isMine ? ' (You)' : ''}
+                        </td>
+                        <td className="py-3.5 px-4 text-[#C7CEDB]">
+                          {entry.managerName}
+                        </td>
+                        <td className="py-3.5 px-4 text-[#C7CEDB]">
+                          {ctor?.name || entry.constructorId}
+                        </td>
+                        <td className="py-3.5 px-4 text-[#C7CEDB]">
+                          {cap?.name || entry.captainDriverId}
+                        </td>
+                        <td className="py-3.5 px-5 text-right font-mono-num font-semibold text-[#F5F7FA]">
+                          {score}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+
+        {/* SCORING RULES */}
+        {tab === 'rules' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="border border-white/10 bg-[#12141A] rounded-md p-6 space-y-4">
+              <h2 className="font-display-italic text-2xl uppercase text-[#F5F7FA]">
+                Official Point System
+              </h2>
+              <p className="text-sm text-[#9AA3B2] leading-relaxed">
+                Every official classification updates both Championship standings and Fantasy squads automatically.
+              </p>
+              <div className="space-y-3 pt-2 text-sm">
+                <div className="flex justify-between gap-4 border-b border-white/8 pb-2">
+                  <span className="text-[#9AA3B2]">Feature Race (P1–P9)</span>
+                  <span className="font-mono-num text-[#F5F7FA] text-right">
+                    {RACE_POINTS.join(' · ')}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4 border-b border-white/8 pb-2">
+                  <span className="text-[#9AA3B2]">Feature Race (P10–P14)</span>
+                  <span className="font-mono-num text-[#9AA3B2]">0 pts</span>
+                </div>
+                <div className="flex justify-between gap-4 border-b border-white/8 pb-2">
+                  <span className="text-[#9AA3B2]">Sprint Race (P1–P7)</span>
+                  <span className="font-mono-num text-[#F5F7FA] text-right">
+                    {SPRINT_POINTS.join(' · ')}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4 border-b border-white/8 pb-2">
+                  <span className="text-[#9AA3B2]">Sprint Race (P8–P14)</span>
+                  <span className="font-mono-num text-[#9AA3B2]">0 pts</span>
+                </div>
+                <div className="flex justify-between border-b border-white/8 pb-2">
+                  <span className="text-[#9AA3B2]">Pole Position</span>
+                  <span className="font-mono-num text-[#F5F7FA]">+1 pt</span>
+                </div>
+                <div className="flex justify-between border-b border-white/8 pb-2">
+                  <span className="text-[#9AA3B2]">Fastest Lap (Fantasy)</span>
+                  <span className="font-mono-num text-[#F5F7FA]">+2 pts</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#9AA3B2]">Race Finish Bonus (Fantasy)</span>
+                  <span className="font-mono-num text-[#F5F7FA]">+1 pt</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="border border-white/8 bg-[#13161D] rounded-lg p-6 space-y-4">
+              <h2 className="font-display text-2xl font-bold text-[#F5F7FA]">
+                Roster Rules & Integrity
+              </h2>
+              <ul className="space-y-3 text-sm text-[#C7CEDB] leading-relaxed">
+                <li>
+                  <strong className="text-[#F5F7FA]">$100.0M Salary Cap:</strong>{' '}
+                  Select exactly 3 distinct drivers and 1 constructor within budget.
+                </li>
+                <li>
+                  <strong className="text-[#F5F7FA]">2× Captain Multiplier:</strong>{' '}
+                  Designate one of your three drivers as Captain to double their weekend points (including Pole Position, Fastest Lap, and Sprint points).
+                </li>
+                <li>
+                  <strong className="text-[#F5F7FA]">Constructor Scoring:</strong>{' '}
+                  Your chosen constructor earns the combined championship & bonus points of all its competing drivers.
+                </li>
+                <li>
+                  <strong className="text-[#F5F7FA]">Live Verified Scoring:</strong>{' '}
+                  Leaderboard totals are computed directly from official classified results — never client-editable scores.
+                </li>
+              </ul>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

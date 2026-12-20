@@ -1,0 +1,96 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Dallara Spec Series//Season 1 Calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Dallara Spec Series (DSS2) — Season 1
+X-WR-CALDESC:GT7 Super Formula SF23 League — DSS2 Season 1 Schedule (Saturdays 4:00 PM GMT)
+BEGIN:VEVENT
+UID:d2-round-1-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270102T160000Z
+DTEND:20270102T173000Z
+SUMMARY:DSS2 R1 — Suzuka
+DESCRIPTION:Dallara Spec Series (DSS2) · Season 1 · Round 1 (Japanese Grand Prix)\nSuzuka Circuit\nStart time: Saturday 4:00 PM GMT\nCircuit length: 5.807 km · 18 turns\nGT7 Super Formula SF23 League
+LOCATION:Suzuka Circuit\, Suzuka\, Japan
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:d2-round-2-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270109T160000Z
+DTEND:20270109T173000Z
+SUMMARY:DSS2 R2 — Barcelona
+DESCRIPTION:Dallara Spec Series (DSS2) · Season 1 · Round 2 (Spanish Grand Prix)\nCircuit de Barcelona-Catalunya\nStart time: Saturday 4:00 PM GMT\nCircuit length: 4.657 km · 14 turns\nGT7 Super Formula SF23 League
+LOCATION:Circuit de Barcelona-Catalunya\, Montmeló\, Spain
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:d2-round-3-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270116T160000Z
+DTEND:20270116T173000Z
+SUMMARY:DSS2 R3 — Red Bull Ring
+DESCRIPTION:Dallara Spec Series (DSS2) · Season 1 · Round 3 (Austrian Grand Prix)\nRed Bull Ring\nStart time: Saturday 4:00 PM GMT\nCircuit length: 4.318 km · 10 turns\nGT7 Super Formula SF23 League
+LOCATION:Red Bull Ring\, Spielberg\, Austria
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:d2-round-4-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270130T160000Z
+DTEND:20270130T173000Z
+SUMMARY:DSS2 R4 — Spa
+DESCRIPTION:Dallara Spec Series (DSS2) · Season 1 · Round 4 (Belgian Grand Prix)\nCircuit de Spa-Francorchamps\nStart time: Saturday 4:00 PM GMT\nCircuit length: 7.004 km · 19 turns\nGT7 Super Formula SF23 League
+LOCATION:Circuit de Spa-Francorchamps\, Stavelot\, Belgium
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:d2-round-5-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270206T160000Z
+DTEND:20270206T173000Z
+SUMMARY:DSS2 R5 — Monza
+DESCRIPTION:Dallara Spec Series (DSS2) · Season 1 · Round 5 (Italian Grand Prix)\nAutodromo Nazionale Monza\nStart time: Saturday 4:00 PM GMT\nCircuit length: 5.793 km · 11 turns\nGT7 Super Formula SF23 League
+LOCATION:Autodromo Nazionale Monza\, Monza\, Italy
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:d2-round-6-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270213T160000Z
+DTEND:20270213T173000Z
+SUMMARY:DSS2 R6 — Interlagos
+DESCRIPTION:Dallara Spec Series (DSS2) · Season 1 · Round 6 (São Paulo Grand Prix)\nAutódromo José Carlos Pace\nStart time: Saturday 4:00 PM GMT\nCircuit length: 4.309 km · 15 turns\nGT7 Super Formula SF23 League
+LOCATION:Autódromo José Carlos Pace\, São Paulo\, Brazil
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:d2-round-7-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270220T160000Z
+DTEND:20270220T173000Z
+SUMMARY:DSS2 R7 — Watkins Glen
+DESCRIPTION:Dallara Spec Series (DSS2) · Season 1 · Round 7 (United States Grand Prix)\nWatkins Glen International\nStart time: Saturday 4:00 PM GMT\nCircuit length: 5.430 km · 11 turns\nGT7 Super Formula SF23 League
+LOCATION:Watkins Glen International\, New York\, United States
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:d2-round-8-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270306T160000Z
+DTEND:20270306T173000Z
+SUMMARY:DSS2 R8 — Yas Marina (Finale)
+DESCRIPTION:Dallara Spec Series (DSS2) · Season 1 · Round 8 (Season Finale)\nYas Marina Circuit\nStart time: Saturday 4:00 PM GMT\nCircuit length: 5.281 km · 16 turns\nGT7 Super Formula SF23 League
+LOCATION:Yas Marina Circuit\, Yas Island\, Abu Dhabi
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+END:VCALENDAR

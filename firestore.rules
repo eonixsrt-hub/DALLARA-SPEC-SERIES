@@ -1,0 +1,209 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isOwnerEmail() {
+      return isVerified() && request.auth.token.email == 'eonixsrt@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'eonixsrt@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation blueprint: NewsArticle
+    function isValidNewsArticle(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'excerpt', 'body', 'category', 'authorName',
+          'imageKey', 'status', 'featured', 'readMinutes',
+          'publishedDateLabel', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'excerpt', 'body', 'category', 'authorName',
+          'imageKey', 'status', 'featured', 'readMinutes',
+          'publishedDateLabel', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() >= 2 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 140 &&
+        data.excerpt is string && data.excerpt.size() >= 10 && data.excerpt.size() <= 320 &&
+        data.body is string && data.body.size() >= 20 && data.body.size() <= 5000 &&
+        data.category in ['Championship', 'Race Report', 'Team News', 'Technical', 'Weekend Preview'] &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60 &&
+        data.imageKey in ['hero_fuji', 'paddock_launch', 'suzuka_action', 'garage_detail', 'fantasy_pitwall'] &&
+        data.status in ['published', 'draft'] &&
+        data.featured is bool &&
+        data.readMinutes is number && data.readMinutes >= 1 && data.readMinutes <= 30 &&
+        data.publishedDateLabel is string && data.publishedDateLabel.size() >= 4 && data.publishedDateLabel.size() <= 32 &&
+        data.authorId is string && data.authorId.size() >= 6 && data.authorId.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: RaceResult
+    function isValidRaceResult(data) {
+      return data.keys().hasAll([
+          'roundId', 'roundNumber', 'published', 'poleDriverId',
+          'fastestLapDriverId', 'fastestLapTime', 'raceOrder',
+          'sprintOrder', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'roundId', 'roundNumber', 'published', 'poleDriverId',
+          'fastestLapDriverId', 'fastestLapTime', 'raceOrder',
+          'sprintOrder', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.roundId is string && data.roundId.size() >= 2 && data.roundId.size() <= 32 && data.roundId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.roundNumber is number && data.roundNumber >= 1 && data.roundNumber <= 12 &&
+        data.published is bool &&
+        data.poleDriverId is string && data.poleDriverId.size() <= 64 &&
+        data.fastestLapDriverId is string && data.fastestLapDriverId.size() <= 64 &&
+        data.fastestLapTime is string && data.fastestLapTime.size() <= 24 &&
+        data.raceOrder is list && data.raceOrder.size() <= 20 &&
+        (data.raceOrder.size() == 0 || data.raceOrder[0] is string) &&
+        data.sprintOrder is list && data.sprintOrder.size() <= 20 &&
+        (data.sprintOrder.size() == 0 || data.sprintOrder[0] is string) &&
+        data.updatedBy is string && data.updatedBy.size() >= 6 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: FantasyTeam (strictly 3 drivers, captain must be in driverIds, no PII)
+    function isValidFantasyTeam(data) {
+      return data.keys().hasAll([
+          'ownerId', 'managerName', 'teamName', 'driverIds',
+          'constructorId', 'captainDriverId', 'publicLeaderboard',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'managerName', 'teamName', 'driverIds',
+          'constructorId', 'captainDriverId', 'publicLeaderboard',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 6 && data.ownerId.size() <= 128 &&
+        data.ownerId == request.auth.uid &&
+        data.managerName is string && data.managerName.size() >= 2 && data.managerName.size() <= 40 &&
+        data.teamName is string && data.teamName.size() >= 2 && data.teamName.size() <= 48 &&
+        data.driverIds is list && data.driverIds.size() == 3 &&
+        data.driverIds[0] is string && data.driverIds[1] is string && data.driverIds[2] is string &&
+        data.driverIds[0] != data.driverIds[1] &&
+        data.driverIds[0] != data.driverIds[2] &&
+        data.driverIds[1] != data.driverIds[2] &&
+        data.constructorId is string && data.constructorId.size() >= 2 && data.constructorId.size() <= 40 && data.constructorId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.captainDriverId is string && data.captainDriverId.size() >= 2 && data.captainDriverId.size() <= 64 && data.captainDriverId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.captainDriverId in data.driverIds &&
+        data.publicLeaderboard is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Admin registry (owner manages editors; editors may read own entry only)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isOwnerEmail());
+      allow list: if isOwnerEmail();
+      allow create: if isOwnerEmail() && isValidId(adminUid) &&
+        incoming().keys().hasOnly(['label', 'addedAt']) &&
+        incoming().keys().hasAll(['label', 'addedAt']) &&
+        incoming().label is string &&
+        incoming().label.size() >= 1 &&
+        incoming().label.size() <= 60 &&
+        incoming().addedAt == request.time;
+      allow update: if false;
+      allow delete: if isOwnerEmail() && isValidId(adminUid);
+    }
+
+    // News articles: public read for published items; admin write
+    match /newsArticles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(articleId) && isValidNewsArticle(incoming()) &&
+        incoming().id == articleId &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(articleId) && isValidNewsArticle(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'excerpt', 'body', 'category', 'authorName',
+          'imageKey', 'status', 'featured', 'readMinutes',
+          'publishedDateLabel', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    // Race results: public read for published rounds; admin write
+    match /raceResults/{roundId} {
+      allow get: if isValidId(roundId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isAdmin() && isValidId(roundId) && isValidRaceResult(incoming()) &&
+        incoming().roundId == roundId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(roundId) && isValidRaceResult(incoming()) &&
+        incoming().roundId == existing().roundId &&
+        incoming().roundNumber == existing().roundNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'published', 'poleDriverId', 'fastestLapDriverId',
+          'fastestLapTime', 'raceOrder', 'sprintOrder',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(roundId);
+    }
+
+    // Fantasy teams: public leaderboard entries contain zero PII; strict owner write
+    match /fantasyTeams/{ownerId} {
+      allow get: if isValidId(ownerId) && (existing().publicLeaderboard == true || isOwner(ownerId) || isAdmin());
+      allow list: if existing().publicLeaderboard == true || isAdmin();
+      allow create: if isOwner(ownerId) && isValidId(ownerId) && isValidFantasyTeam(incoming()) &&
+        incoming().ownerId == ownerId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(ownerId) && isValidId(ownerId) && isValidFantasyTeam(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'managerName', 'teamName', 'driverIds', 'constructorId',
+          'captainDriverId', 'publicLeaderboard', 'updatedAt'
+        ]);
+      allow delete: if isValidId(ownerId) && (isOwner(ownerId) || isAdmin());
+    }
+  }
+}

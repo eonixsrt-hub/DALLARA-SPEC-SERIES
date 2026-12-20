@@ -1,0 +1,151 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Dallara Spec Series//Season 1 Calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Dallara Spec Series (DSS1) — Season 1
+X-WR-CALDESC:GT7 Super Formula SF23 League — DSS1 Season 1 Schedule (4:00 PM GMT)
+BEGIN:VEVENT
+UID:round-1-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20261206T160000Z
+DTEND:20261206T173000Z
+SUMMARY:DSS1 R1 — Montreal
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 1 (Canadian Grand Prix)\nCircuit Gilles Villeneuve\nStart time: 4:00 PM GMT\nDistance: 38 laps (165.7 km) · 14 turns\nGT7 Super Formula SF23 League
+LOCATION:Circuit Gilles Villeneuve\, Montreal\, Canada
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-2-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20261213T160000Z
+DTEND:20261213T173000Z
+SUMMARY:DSS1 R2 — Suzuka
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 2 (Japanese Grand Prix)\nSuzuka Circuit\nStart time: 4:00 PM GMT\nDistance: 28 laps (162.6 km) · 18 turns\nGT7 Super Formula SF23 League
+LOCATION:Suzuka Circuit\, Suzuka\, Japan
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-3-sprint@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20261219T160000Z
+DTEND:20261219T173000Z
+SUMMARY:DSS1 R3 Sprint — Fuji
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 3 Sprint\nFuji Sprint Weekend — Fuji International Speedway\nStart time: 4:00 PM GMT\nDistance: 16 laps · Circuit length: 4.563 km\nGT7 Super Formula SF23 League
+LOCATION:Fuji International Speedway\, Oyama\, Japan
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-3-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20261220T160000Z
+DTEND:20261220T173000Z
+SUMMARY:DSS1 R3 — Fuji
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 3 (Feature Race)\nFuji Sprint Weekend — Fuji International Speedway\nStart time: 4:00 PM GMT\nDistance: 34 laps (155.1 km) · 16 turns\nGT7 Super Formula SF23 League
+LOCATION:Fuji International Speedway\, Oyama\, Japan
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-4-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270103T160000Z
+DTEND:20270103T173000Z
+SUMMARY:DSS1 R4 — Barcelona
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 4 (Spanish Grand Prix)\nCircuit de Barcelona-Catalunya\nStart time: 4:00 PM GMT\nDistance: 34 laps (158.3 km) · 14 turns\nGT7 Super Formula SF23 League
+LOCATION:Circuit de Barcelona-Catalunya\, Montmeló\, Spain
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-5-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270110T160000Z
+DTEND:20270110T173000Z
+SUMMARY:DSS1 R5 — Red Bull Ring
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 5 (Austrian Grand Prix)\nRed Bull Ring\nStart time: 4:00 PM GMT\nDistance: 38 laps (164.1 km) · 10 turns\nGT7 Super Formula SF23 League
+LOCATION:Red Bull Ring\, Spielberg\, Austria
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-6-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270117T160000Z
+DTEND:20270117T173000Z
+SUMMARY:DSS1 R6 — Brands Hatch
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 6 (British Grand Prix)\nBrands Hatch GP\nStart time: 4:00 PM GMT\nDistance: 40 laps (156.3 km) · 9 turns\nGT7 Super Formula SF23 League
+LOCATION:Brands Hatch GP\, Kent\, United Kingdom
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-7-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270131T160000Z
+DTEND:20270131T173000Z
+SUMMARY:DSS1 R7 — Spa
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 7 (Belgian Grand Prix)\nCircuit de Spa-Francorchamps\nStart time: 4:00 PM GMT\nDistance: 24 laps (168.1 km) · 19 turns\nGT7 Super Formula SF23 League
+LOCATION:Circuit de Spa-Francorchamps\, Stavelot\, Belgium
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-8-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270207T160000Z
+DTEND:20270207T173000Z
+SUMMARY:DSS1 R8 — Monza
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 8 (Italian Grand Prix)\nAutodromo Nazionale Monza\nStart time: 4:00 PM GMT\nDistance: 29 laps (168.0 km) · 11 turns\nGT7 Super Formula SF23 League
+LOCATION:Autodromo Nazionale Monza\, Monza\, Italy
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-9-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270214T160000Z
+DTEND:20270214T173000Z
+SUMMARY:DSS1 R9 — Watkins Glen
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 9 (United States Grand Prix)\nWatkins Glen International\nStart time: 4:00 PM GMT\nDistance: 30 laps (162.9 km) · 11 turns\nGT7 Super Formula SF23 League
+LOCATION:Watkins Glen International\, New York\, United States
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-10-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270221T160000Z
+DTEND:20270221T173000Z
+SUMMARY:DSS1 R10 — Interlagos
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 10 (São Paulo Grand Prix)\nAutódromo José Carlos Pace\nStart time: 4:00 PM GMT\nDistance: 37 laps (159.4 km) · 15 turns\nGT7 Super Formula SF23 League
+LOCATION:Autódromo José Carlos Pace\, São Paulo\, Brazil
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-11-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270228T160000Z
+DTEND:20270228T173000Z
+SUMMARY:DSS1 R11 — Autopolis
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 11 (Kyushu Grand Prix)\nAutopolis International\nStart time: 4:00 PM GMT\nDistance: 34 laps (158.9 km) · 18 turns\nGT7 Super Formula SF23 League
+LOCATION:Autopolis International\, Oita\, Japan
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:round-12-race@dallaraspecseries
+DTSTAMP:20261220T000000Z
+DTSTART:20270307T160000Z
+DTEND:20270307T173000Z
+SUMMARY:DSS1 R12 — Yas Marina (Finale)
+DESCRIPTION:Dallara Spec Series (DSS1) · Season 1 · Round 12 (Season Finale)\nYas Marina Circuit\nStart time: 4:00 PM GMT\nDistance: 31 laps (163.7 km) · 16 turns\nGT7 Super Formula SF23 League
+LOCATION:Yas Marina Circuit\, Yas Island\, Abu Dhabi
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+END:VCALENDAR

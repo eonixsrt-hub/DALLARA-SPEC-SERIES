@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Official Dallara Spec Series news bulletin or paddock feature published by league directors.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 140
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 320
+        },
+        "body": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 5000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Championship", "Race Report", "Team News", "Technical", "Weekend Preview"]
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "imageKey": {
+          "type": "string",
+          "enum": ["hero_fuji", "paddock_launch", "suzuka_action", "garage_detail", "fantasy_pitwall"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "readMinutes": {
+          "type": "number"
+        },
+        "publishedDateLabel": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "excerpt",
+        "body",
+        "category",
+        "authorName",
+        "imageKey",
+        "status",
+        "featured",
+        "readMinutes",
+        "publishedDateLabel",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RaceResult": {
+      "title": "RaceResult",
+      "description": "Official race and sprint classification for a Season 1 round.",
+      "type": "object",
+      "properties": {
+        "roundId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roundNumber": {
+          "type": "number"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "poleDriverId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "fastestLapDriverId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "fastestLapTime": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "raceOrder": {
+          "type": "array",
+          "description": "Ordered array of driver IDs finishing P1 to Pn (max 20)."
+        },
+        "sprintOrder": {
+          "type": "array",
+          "description": "Ordered array of driver IDs finishing P1 to Pn in sprint session (max 20)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roundId",
+        "roundNumber",
+        "published",
+        "poleDriverId",
+        "fastestLapDriverId",
+        "fastestLapTime",
+        "raceOrder",
+        "sprintOrder",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FantasyTeam": {
+      "title": "FantasyTeam",
+      "description": "A manager's Dallara Spec Series Fantasy squad (no PII stored; points computed live from race results).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "managerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "teamName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "driverIds": {
+          "type": "array",
+          "description": "Exactly 3 distinct driver IDs from the Season 1 grid."
+        },
+        "constructorId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "captainDriverId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "publicLeaderboard": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "managerName",
+        "teamName",
+        "driverIds",
+        "constructorId",
+        "captainDriverId",
+        "publicLeaderboard",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/newsArticles/{articleId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "Official league news articles and race previews."
+    },
+    "/raceResults/{roundId}": {
+      "schema": { "$ref": "#/entities/RaceResult" },
+      "description": "Official Season 1 race and sprint finishing orders."
+    },
+    "/fantasyTeams/{ownerId}": {
+      "schema": { "$ref": "#/entities/FantasyTeam" },
+      "description": "Publicly ranked Fantasy squads keyed strictly by authenticated owner UID."
+    }
+  }
+}

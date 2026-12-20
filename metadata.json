@@ -1,0 +1,6 @@
+{
+  "name": "Dallara Spec Series",
+  "description": "Official hub for the GT7 Super Formula SF23 Dallara Spec Series championship: calendar, race weekends, news, teams, drivers, and fantasy league.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

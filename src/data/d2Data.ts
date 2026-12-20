@@ -1,0 +1,286 @@
+import { CALENDAR } from './leagueData';
+
+export interface D2Team {
+  id: string;
+  name: string;
+  shortName: string;
+  type: 'Academy Team' | 'Independent Team';
+  primaryColor: string;
+  secondaryColor: string;
+  logoUrl?: string;
+  colorsConfirmed: boolean;
+}
+
+export interface D2Driver {
+  id: string;
+  name: string;
+  number: string;
+  teamId: string;
+  role: 'Main Driver' | 'Reserve';
+  academyAffiliation?: string;
+}
+
+export interface D2Round {
+  id: string;
+  roundNumber: number;
+  name: string;
+  shortName: string;
+  circuit: string;
+  country: string;
+  city: string;
+  dateISO: string;
+  dateLabel: string;
+  isSeasonFinale?: boolean;
+  lengthKm: string;
+  turns: number;
+  trackPathSvg: string;
+}
+
+export const D2_RACE_TIME_LABEL = 'Saturdays · 4:00 PM GMT';
+
+function getD1Track(d1RoundId: string) {
+  return CALENDAR.find((r) => r.id === d1RoundId)!;
+}
+
+export const D2_TEAMS: D2Team[] = [
+  {
+    id: 'eonix-academy',
+    name: 'EÔNIX ACADEMY',
+    shortName: 'ENX',
+    type: 'Academy Team',
+    primaryColor: '#DC2626',
+    secondaryColor: '#F5F7FA',
+    logoUrl: '/assets/aistudio/7D91CF8C-7B45-412A-BFE8-76C923F4BF8F_e8746bc2.jpeg',
+    colorsConfirmed: true,
+  },
+  {
+    id: 'wistula-racing',
+    name: 'WISTULA RACING',
+    shortName: 'WST',
+    type: 'Independent Team',
+    primaryColor: '#0B4DA2',
+    secondaryColor: '#F5F7FA',
+    logoUrl: '/assets/aistudio/IMG_3629_3058b9f8.jpeg',
+    colorsConfirmed: true,
+  },
+  {
+    id: 'palith',
+    name: 'PALITH',
+    shortName: 'PLT',
+    type: 'Independent Team',
+    primaryColor: '#0052FF',
+    secondaryColor: '#F5F7FA',
+    logoUrl: '/assets/aistudio/IMG_3095_3067b7ee.jpeg',
+    colorsConfirmed: true,
+  },
+  {
+    id: 'brawn-egp',
+    name: 'BRAWN EGP',
+    shortName: 'BGP',
+    type: 'Independent Team',
+    primaryColor: '#C8F904',
+    secondaryColor: '#F5F7FA',
+    logoUrl: '/assets/aistudio/IMG_2918_41079232.jpeg',
+    colorsConfirmed: true,
+  },
+  {
+    id: 'lynix-gp',
+    name: 'LYNIX GP',
+    shortName: 'LYX',
+    type: 'Independent Team',
+    primaryColor: '#0F3D8A',
+    secondaryColor: '#F5F7FA',
+    logoUrl: '/assets/aistudio/IMG_3628_fa740f8a.jpeg',
+    colorsConfirmed: true,
+  },
+  {
+    id: 'team-vra',
+    name: 'TEAM VRA',
+    shortName: 'VRA',
+    type: 'Independent Team',
+    primaryColor: '#0EA5FF',
+    secondaryColor: '#FFFFFF',
+    logoUrl: '/assets/aistudio/IMG_3627_434b4b1e.jpeg',
+    colorsConfirmed: true,
+  },
+];
+
+export const D2_DRIVERS: D2Driver[] = [
+  // EÔNIX ACADEMY
+  {
+    id: 'd2-jason',
+    name: 'JASON',
+    number: '33',
+    teamId: 'eonix-academy',
+    role: 'Main Driver',
+    academyAffiliation: 'EÔNIX ACADEMY',
+  },
+  {
+    id: 'd2-allanski',
+    name: 'ALLANSKI',
+    number: '17',
+    teamId: 'eonix-academy',
+    role: 'Main Driver',
+    academyAffiliation: 'EÔNIX ACADEMY',
+  },
+  {
+    id: 'd2-jeonsaux',
+    name: 'JEONSAUX',
+    number: '44',
+    teamId: 'eonix-academy',
+    role: 'Reserve',
+  },
+
+  // WISTULA RACING
+  { id: 'd2-prezydent', name: 'PREZYDENT', number: '10', teamId: 'wistula-racing', role: 'Main Driver' },
+
+  // PALITH
+  {
+    id: 'd2-kami',
+    name: 'KAMI',
+    number: '19',
+    teamId: 'palith',
+    role: 'Main Driver',
+    academyAffiliation: 'EÔNIX ACADEMY',
+  },
+  { id: 'd2-kszymczak', name: 'K. SZYMCZAK', number: '68', teamId: 'palith', role: 'Main Driver' },
+
+  // BRAWN EGP
+  { id: 'd2-vinnie', name: 'VINNIE', number: '12', teamId: 'brawn-egp', role: 'Main Driver' },
+  {
+    id: 'd2-ashackel',
+    name: 'ASHACKELL',
+    number: '5',
+    teamId: 'brawn-egp',
+    role: 'Main Driver',
+    academyAffiliation: 'EÔNIX ACADEMY',
+  },
+
+  // LYNIX GP
+  { id: 'd2-saletti', name: 'SALETTI', number: '14', teamId: 'lynix-gp', role: 'Main Driver' },
+  { id: 'd2-maurixx', name: 'MAURIXX', number: '41', teamId: 'lynix-gp', role: 'Main Driver' },
+
+  // TEAM VRA
+  { id: 'd2-monty', name: 'MONTY', number: '36', teamId: 'team-vra', role: 'Main Driver' },
+  { id: 'd2-kolosgaming', name: 'KOLOSGAMING', number: '79', teamId: 'team-vra', role: 'Main Driver' },
+];
+
+export const D2_CALENDAR: D2Round[] = [
+  {
+    id: 'd2-round-1',
+    roundNumber: 1,
+    name: 'Japanese Grand Prix',
+    shortName: 'Suzuka',
+    circuit: getD1Track('round-2').circuit,
+    country: getD1Track('round-2').country,
+    city: getD1Track('round-2').city,
+    dateISO: '2027-01-02',
+    dateLabel: '02/01/27',
+    lengthKm: getD1Track('round-2').lengthKm,
+    turns: getD1Track('round-2').turns,
+    trackPathSvg: getD1Track('round-2').trackPathSvg,
+  },
+  {
+    id: 'd2-round-2',
+    roundNumber: 2,
+    name: 'Spanish Grand Prix',
+    shortName: 'Barcelona',
+    circuit: getD1Track('round-4').circuit,
+    country: getD1Track('round-4').country,
+    city: getD1Track('round-4').city,
+    dateISO: '2027-01-09',
+    dateLabel: '09/01/27',
+    lengthKm: getD1Track('round-4').lengthKm,
+    turns: getD1Track('round-4').turns,
+    trackPathSvg: getD1Track('round-4').trackPathSvg,
+  },
+  {
+    id: 'd2-round-3',
+    roundNumber: 3,
+    name: 'Austrian Grand Prix',
+    shortName: 'Red Bull Ring',
+    circuit: getD1Track('round-5').circuit,
+    country: getD1Track('round-5').country,
+    city: getD1Track('round-5').city,
+    dateISO: '2027-01-16',
+    dateLabel: '16/01/27',
+    lengthKm: getD1Track('round-5').lengthKm,
+    turns: getD1Track('round-5').turns,
+    trackPathSvg: getD1Track('round-5').trackPathSvg,
+  },
+  {
+    id: 'd2-round-4',
+    roundNumber: 4,
+    name: 'Belgian Grand Prix',
+    shortName: 'Spa',
+    circuit: getD1Track('round-7').circuit,
+    country: getD1Track('round-7').country,
+    city: getD1Track('round-7').city,
+    dateISO: '2027-01-30',
+    dateLabel: '30/01/27',
+    lengthKm: getD1Track('round-7').lengthKm,
+    turns: getD1Track('round-7').turns,
+    trackPathSvg: getD1Track('round-7').trackPathSvg,
+  },
+  {
+    id: 'd2-round-5',
+    roundNumber: 5,
+    name: 'Italian Grand Prix',
+    shortName: 'Monza',
+    circuit: getD1Track('round-8').circuit,
+    country: getD1Track('round-8').country,
+    city: getD1Track('round-8').city,
+    dateISO: '2027-02-06',
+    dateLabel: '06/02/27',
+    lengthKm: getD1Track('round-8').lengthKm,
+    turns: getD1Track('round-8').turns,
+    trackPathSvg: getD1Track('round-8').trackPathSvg,
+  },
+  {
+    id: 'd2-round-6',
+    roundNumber: 6,
+    name: 'São Paulo Grand Prix',
+    shortName: 'Interlagos',
+    circuit: getD1Track('round-10').circuit,
+    country: getD1Track('round-10').country,
+    city: getD1Track('round-10').city,
+    dateISO: '2027-02-13',
+    dateLabel: '13/02/27',
+    lengthKm: getD1Track('round-10').lengthKm,
+    turns: getD1Track('round-10').turns,
+    trackPathSvg: getD1Track('round-10').trackPathSvg,
+  },
+  {
+    id: 'd2-round-7',
+    roundNumber: 7,
+    name: 'United States Grand Prix',
+    shortName: 'Watkins Glen',
+    circuit: getD1Track('round-9').circuit,
+    country: getD1Track('round-9').country,
+    city: getD1Track('round-9').city,
+    dateISO: '2027-02-20',
+    dateLabel: '20/02/27',
+    lengthKm: getD1Track('round-9').lengthKm,
+    turns: getD1Track('round-9').turns,
+    trackPathSvg: getD1Track('round-9').trackPathSvg,
+  },
+  {
+    id: 'd2-round-8',
+    roundNumber: 8,
+    name: 'Abu Dhabi Grand Prix',
+    shortName: 'Yas Marina',
+    circuit: getD1Track('round-12').circuit,
+    country: getD1Track('round-12').country,
+    city: getD1Track('round-12').city,
+    dateISO: '2027-03-06',
+    dateLabel: '06/03/27',
+    isSeasonFinale: true,
+    lengthKm: getD1Track('round-12').lengthKm,
+    turns: getD1Track('round-12').turns,
+    trackPathSvg: getD1Track('round-12').trackPathSvg,
+  },
+];
+
+export function getD2TeamById(id: string): D2Team | undefined {
+  return D2_TEAMS.find((t) => t.id === id);
+}
