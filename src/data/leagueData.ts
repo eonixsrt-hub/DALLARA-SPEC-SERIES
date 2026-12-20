@@ -1,3 +1,8 @@
+import fantasyPitwallImg from '../assets/images/fantasy_pitwall_1797724057834.jpg';
+import heroFujiImg from '../assets/images/hero_sf23_fuji_1797724055889.jpg';
+import newsGarageImg from '../assets/images/news_garage_detail_1797724058947.jpg';
+import newsPaddockImg from '../assets/images/news_paddock_launch_1797724057365.jpg';
+import newsSuzukaImg from '../assets/images/news_suzuka_action_1797724058215.jpg';
 import {
   Driver,
   ImageKey,
@@ -8,12 +13,20 @@ import {
 } from '../types/league';
 
 export const LEAGUE_IMAGES: Record<ImageKey, string> = {
-  hero_fuji: '/src/assets/images/hero_sf23_fuji_1797724055889.jpg',
-  paddock_launch: '/src/assets/images/news_paddock_launch_1797724057365.jpg',
-  suzuka_action: '/src/assets/images/news_suzuka_action_1797724058215.jpg',
-  garage_detail: '/src/assets/images/news_garage_detail_1797724058947.jpg',
-  fantasy_pitwall: '/src/assets/images/fantasy_pitwall_1797724057834.jpg',
+  hero_fuji: heroFujiImg,
+  paddock_launch: newsPaddockImg,
+  suzuka_action: newsSuzukaImg,
+  garage_detail: newsGarageImg,
+  fantasy_pitwall: fantasyPitwallImg,
 };
+
+export const LEAGUE_IMAGE_OPTIONS: { key: ImageKey; label: string }[] = [
+  { key: 'hero_fuji', label: 'Fuji SF23 Hero' },
+  { key: 'paddock_launch', label: 'Paddock Launch' },
+  { key: 'suzuka_action', label: 'Suzuka Action' },
+  { key: 'garage_detail', label: 'Garage Detail' },
+  { key: 'fantasy_pitwall', label: 'Pit Wall Strategy' },
+];
 
 export const TEAMS: Team[] = [
   {
@@ -90,7 +103,7 @@ export const TEAMS: Team[] = [
     fantasyPrice: 23.0,
     driverIds: ['seemlol', 'skaijo'],
     description:
-      'Sharp orange-and-black two-car outfit focused on pure one-lap speed and maximizing points across the 12-round calendar.',
+      'Sharp orange-and-black two-car outfit focused on pure one-lap speed and maximising points across the 12-round calendar.',
   },
   {
     id: 'ftr-team',

@@ -1,0 +1,369 @@
+import { Check, Copy, Crown, Mail, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  CurrencyCode,
+  MEMBERSHIP_PACKAGE,
+  REFERENCE_EUR_RATES,
+  SPONSOR_CONTACT_EMAIL,
+  SUPPORTED_CURRENCIES,
+  formatCurrencyAmount,
+} from '../data/sponsorsData';
+import { PageBanner } from './PageBanner';
+
+const FX_TARGETS = SUPPORTED_CURRENCIES.filter((c) => c.code !== 'EUR')
+  .map((c) => c.code)
+  .join(',');
+
+export function MembershipPage() {
+  const [selectedCurrency, setSelectedCurrency] = useState<CurrencyCode>('EUR');
+  const [rates, setRates] =
+    useState<Record<CurrencyCode, number>>(REFERENCE_EUR_RATES);
+  const [enquiryOpen, setEnquiryOpen] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`https://api.frankfurter.app/latest?from=EUR&to=${FX_TARGETS}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { rates?: Partial<Record<CurrencyCode, number>> } | null) => {
+        if (!data?.rates) return;
+        setRates((prev) => ({
+          ...prev,
+          ...data.rates,
+          EUR: 1,
+        }));
+      })
+      .catch(() => {
+        // Keep ECB reference fallback rates silently when offline or unreachable.
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!enquiryOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEnquiryOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [enquiryOpen]);
+
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(SPONSOR_CONTACT_EMAIL);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = SPONSOR_CONTACT_EMAIL;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopiedEmail(true);
+    setTimeout(() => setCopiedEmail(false), 2200);
+  };
+
+  const baseFormatted = formatCurrencyAmount(
+    MEMBERSHIP_PACKAGE.priceEur,
+    'EUR',
+    rates
+  );
+  const selectedFormatted = formatCurrencyAmount(
+    MEMBERSHIP_PACKAGE.priceEur,
+    selectedCurrency,
+    rates
+  );
+  const priceNote =
+    selectedCurrency === 'EUR'
+      ? `${baseFormatted} EUR`
+      : `${baseFormatted} EUR (approx. ${selectedFormatted} ${selectedCurrency})`;
+
+  const buildMailtoHref = () => {
+    const subject = encodeURIComponent(
+      'Dallara Spec Series — Premium Membership Enquiry'
+    );
+    const body = encodeURIComponent(
+      `Hi Dallara Spec Series team,\n\nI would like to enquire about joining the ${MEMBERSHIP_PACKAGE.name} (${priceNote}) and find out how to sign up.\n\nName / Handle:\nPreferred Currency: ${selectedCurrency}\nPreferred Series (DSS1 / DSS2 / Both):\nQuestions:\n`
+    );
+    return `mailto:${SPONSOR_CONTACT_EMAIL}?subject=${subject}&body=${body}`;
+  };
+
+  return (
+    <div>
+      <PageBanner
+        kicker="Dallara Spec Series · VIP Access"
+        title="Membership"
+        subtitle="Upgrade your Dallara Spec Series experience with insider paddock intel, live interview access, store discounts, rewards, and VIP status."
+        rightSlot={
+          <div className="inline-flex items-center gap-2.5 px-4 py-2.5 bg-[#0A0B0E]/90 border border-[#FF6B00]/50 rounded-sm">
+            <Crown className="w-4 h-4 text-[#FF6B00] shrink-0" />
+            <span className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#F5F7FA]">
+              {MEMBERSHIP_PACKAGE.name} · {selectedFormatted}
+            </span>
+          </div>
+        }
+      />
+
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-10">
+        {/* Featured Premium Member Package Catalog Card */}
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-white/10 pb-2.5">
+            <h2 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA]">
+              Membership Catalog
+            </h2>
+            <span className="text-xs text-[#9AA3B2]">
+              Official VIP tier · Prices shown from €3.00 EUR
+            </span>
+          </div>
+
+          <div className="border border-[#FF6B00]/45 bg-[#0E0F14] rounded-md overflow-hidden">
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#FF6B00] via-[#F59E0B] to-[#FF6B00]" />
+
+            <div className="grid grid-cols-1 lg:grid-cols-12">
+              {/* Left: Package Overview & Perks */}
+              <div className="lg:col-span-7 p-6 sm:p-8 space-y-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#FF6B00] inline-flex items-center gap-1.5 mb-1.5">
+                      <Crown className="w-3.5 h-3.5" />
+                      {MEMBERSHIP_PACKAGE.tagline}
+                    </p>
+                    <h3 className="font-display-italic text-4xl sm:text-5xl uppercase text-[#F5F7FA] leading-none">
+                      {MEMBERSHIP_PACKAGE.name}
+                    </h3>
+                  </div>
+                  <span className="px-3 py-1 text-xs font-display italic font-bold tracking-[0.1em] uppercase rounded-sm border border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#F59E0B] shrink-0">
+                    VIP
+                  </span>
+                </div>
+
+                <p className="text-sm sm:text-base text-[#B6BDC9] leading-relaxed">
+                  {MEMBERSHIP_PACKAGE.summary}
+                </p>
+
+                <div className="pt-5 border-t border-white/10 space-y-3">
+                  <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#9AA3B2]">
+                    Member Perks Included
+                  </p>
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-[#E2E6EE]">
+                    {MEMBERSHIP_PACKAGE.perks.map((perk) => (
+                      <li
+                        key={perk}
+                        className="flex items-start gap-2.5 bg-[#13151C] border border-white/8 rounded-sm px-3.5 py-3"
+                      >
+                        <Crown className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
+                        <span className="leading-snug">{perk}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              {/* Right: Pricing & Multi-Currency Converter */}
+              <div className="lg:col-span-5 bg-[#0A0B0E] border-t lg:border-t-0 lg:border-l border-white/10 p-6 sm:p-8 flex flex-col justify-between gap-6">
+                <div className="space-y-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#FF6B00]">
+                        VIP Membership Price
+                      </p>
+                      <div className="flex items-baseline gap-2.5 mt-1">
+                        <span className="font-mono-num text-5xl font-bold text-[#F5F7FA] leading-none">
+                          {selectedFormatted}
+                        </span>
+                        <span className="text-xs font-mono-num text-[#9AA3B2]">
+                          {selectedCurrency}
+                        </span>
+                      </div>
+                      {selectedCurrency !== 'EUR' && (
+                        <p className="text-xs font-mono-num text-[#9AA3B2] mt-1.5">
+                          Base price: {baseFormatted} EUR
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="membership-currency-select"
+                      className="block font-display italic font-bold text-[11px] tracking-[0.1em] uppercase text-[#9AA3B2]"
+                    >
+                      Convert Currency
+                    </label>
+                    <select
+                      id="membership-currency-select"
+                      value={selectedCurrency}
+                      onChange={(e) =>
+                        setSelectedCurrency(e.target.value as CurrencyCode)
+                      }
+                      className="w-full bg-[#13151C] border border-[#FF6B00]/40 text-[#F5F7FA] text-sm font-mono-num px-3 py-2.5 rounded-sm focus:outline-none focus:border-[#FF6B00] cursor-pointer"
+                    >
+                      {SUPPORTED_CURRENCIES.map((cur) => (
+                        <option key={cur.code} value={cur.code}>
+                          {cur.code} — {cur.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="font-display italic font-bold text-[11px] tracking-[0.1em] uppercase text-[#9AA3B2]">
+                      Other Currencies
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2">
+                      {SUPPORTED_CURRENCIES.filter(
+                        (cur) => cur.code !== selectedCurrency
+                      ).map((cur) => (
+                        <button
+                          key={cur.code}
+                          type="button"
+                          onClick={() => setSelectedCurrency(cur.code)}
+                          title={`Switch display to ${cur.label}`}
+                          className="px-3 py-2 rounded-sm border border-white/10 bg-[#13151C] hover:border-[#FF6B00]/60 text-left transition-colors cursor-pointer flex items-center justify-between gap-2"
+                        >
+                          <span className="text-xs tracking-[0.06em] uppercase text-[#9AA3B2]">
+                            {cur.code}
+                          </span>
+                          <span className="font-mono-num text-sm text-[#F5F7FA] font-semibold">
+                            {formatCurrencyAmount(
+                              MEMBERSHIP_PACKAGE.priceEur,
+                              cur.code,
+                              rates
+                            )}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-[#8E97A8] pt-1">
+                      Conversions from €3.00 EUR are approximate mid-market equivalents.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-4 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setEnquiryOpen(true)}
+                    className="w-full py-3 px-4 bg-[#FF6B00] hover:bg-[#E05E00] text-white font-display italic font-bold text-sm tracking-[0.08em] uppercase rounded-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Mail className="w-4 h-4" />
+                    Join Waitlist / Enquire
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    className="w-full py-2.5 px-4 bg-[#14161D] hover:bg-[#1D202A] border border-white/12 text-[#D1D7E0] text-xs font-semibold rounded-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    {copiedEmail ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        Copied {SPONSOR_CONTACT_EMAIL}
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        Copy {SPONSOR_CONTACT_EMAIL}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Membership Enquiry Modal */}
+      {enquiryOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setEnquiryOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="membership-modal-title"
+        >
+          <div
+            className="w-full max-w-lg bg-[#12141A] border border-white/15 rounded-md overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#FF6B00] to-[#F59E0B]" />
+            <div className="p-6 space-y-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#F59E0B]">
+                    Membership Enquiry · {MEMBERSHIP_PACKAGE.seriesScope}
+                  </p>
+                  <h3
+                    id="membership-modal-title"
+                    className="font-display-italic text-3xl uppercase text-[#F5F7FA] mt-1 leading-none"
+                  >
+                    {MEMBERSHIP_PACKAGE.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEnquiryOpen(false)}
+                  aria-label="Close membership enquiry dialog"
+                  className="p-1.5 text-[#9AA3B2] hover:text-white rounded-sm cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <p className="text-sm text-[#B6BDC9] leading-relaxed">
+                Register your interest in the {MEMBERSHIP_PACKAGE.name} ({priceNote}). Email league management for sign-up instructions, launch dates, and VIP badge details.
+              </p>
+
+              <div className="border border-white/10 bg-[#0A0B0E] rounded-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase tracking-[0.08em] text-[#9AA3B2]">
+                    Direct Contact Email
+                  </p>
+                  <p className="font-mono-num text-sm text-[#F5F7FA] mt-0.5 truncate">
+                    {SPONSOR_CONTACT_EMAIL}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  className="px-3 py-1.5 bg-[#1A1E27] hover:bg-[#232936] border border-white/15 text-[#F5F7FA] text-xs font-semibold rounded-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  {copiedEmail ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy Email
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <a
+                  href={buildMailtoHref()}
+                  className="flex-1 py-2.5 px-4 bg-[#FF6B00] hover:bg-[#E05E00] text-white font-display italic font-bold text-xs tracking-[0.08em] uppercase rounded-sm inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Mail className="w-4 h-4" />
+                  Open Email Draft
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setEnquiryOpen(false)}
+                  className="py-2.5 px-4 bg-[#1A1E27] hover:bg-[#232936] border border-white/12 text-[#F5F7FA] font-display italic font-bold text-xs tracking-[0.08em] uppercase rounded-sm transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

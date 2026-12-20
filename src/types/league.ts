@@ -6,8 +6,11 @@ export type PageRoute =
   | 'drivers'
   | 'teams'
   | 'store'
+  | 'sponsors'
+  | 'membership'
   | 'rules'
-  | 'fantasy';
+  | 'fantasy'
+  | 'settings';
 
 export type TierMode = 'd1' | 'd2';
 
@@ -85,6 +88,7 @@ export interface NewsArticle {
   category: NewsCategory;
   authorName: string;
   imageKey: ImageKey;
+  imageUrl?: string;
   status: 'published' | 'draft';
   featured: boolean;
   readMinutes: number;

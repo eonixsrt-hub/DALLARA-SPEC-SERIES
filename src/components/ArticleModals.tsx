@@ -1,6 +1,15 @@
-import { Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { Image as ImageIcon, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { LEAGUE_IMAGE_OPTIONS, LEAGUE_IMAGES } from '../data/leagueData';
 import { ImageKey, NewsArticle, NewsCategory } from '../types/league';
+
+export function resolveArticleImage(article: Pick<NewsArticle, 'imageKey' | 'imageUrl'>): string {
+  const custom = article.imageUrl?.trim();
+  if (custom && custom.startsWith('https://')) {
+    return custom;
+  }
+  return LEAGUE_IMAGES[article.imageKey] || LEAGUE_IMAGES.paddock_launch;
+}
 
 interface ArticleReaderModalProps {
   article: NewsArticle | null;
@@ -15,9 +24,27 @@ export function ArticleReaderModal({
   onClose,
   onDelete,
 }: ArticleReaderModalProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [article?.id]);
+
+  useEffect(() => {
+    if (!article) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [article, onClose]);
+
   if (!article) return null;
   const paragraphs = article.body.split('\n').filter((p) => p.trim().length > 0);
   const canDelete = isAdmin && article.authorId !== 'system' && Boolean(onDelete);
+  const heroSrc = imgFailed
+    ? LEAGUE_IMAGES[article.imageKey] || LEAGUE_IMAGES.paddock_launch
+    : resolveArticleImage(article);
 
   return (
     <div
@@ -31,7 +58,7 @@ export function ArticleReaderModal({
         className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#13161D] border border-white/12 rounded-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 sm:px-8 pt-6 flex items-center justify-between border-b border-white/8 pb-4">
+        <div className="px-6 sm:px-8 pt-5 pb-4 flex items-center justify-between border-b border-white/8 sticky top-0 bg-[#13161D] z-10">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2]">
             <span className="text-[#FF6B00] font-semibold">
               {article.category}
@@ -52,6 +79,16 @@ export function ArticleReaderModal({
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        <div className="w-full aspect-[16/8] bg-[#0A0B0E] overflow-hidden border-b border-white/10">
+          <img
+            src={heroSrc}
+            alt={article.title}
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover"
+          />
+        </div>
+
         <div className="p-6 sm:p-8 max-w-2xl mx-auto">
           <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#F5F7FA] leading-tight mb-5 text-balance">
             {article.title}
@@ -88,6 +125,7 @@ export function ArticleReaderModal({
 
 interface ArticleComposerModalProps {
   open: boolean;
+  defaultAuthor?: string;
   onClose: () => void;
   onPublish: (data: {
     id: string;
@@ -97,6 +135,7 @@ interface ArticleComposerModalProps {
     category: NewsCategory;
     authorName: string;
     imageKey: ImageKey;
+    imageUrl?: string;
     status: 'published' | 'draft';
     featured: boolean;
     readMinutes: number;
@@ -106,6 +145,7 @@ interface ArticleComposerModalProps {
 
 export function ArticleComposerModal({
   open,
+  defaultAuthor = 'Race Direction',
   onClose,
   onPublish,
 }: ArticleComposerModalProps) {
@@ -113,26 +153,63 @@ export function ArticleComposerModal({
   const [excerpt, setExcerpt] = useState('');
   const [body, setBody] = useState('');
   const [category, setCategory] = useState<NewsCategory>('Team News');
-  const imageKey: ImageKey = 'paddock_launch';
-  const [authorName, setAuthorName] = useState('Race Direction');
+  const [imageKey, setImageKey] = useState<ImageKey>('paddock_launch');
+  const [imageUrl, setImageUrl] = useState('');
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [authorName, setAuthorName] = useState(defaultAuthor);
+  const [featured, setFeatured] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (open) {
+      setAuthorName(defaultAuthor || 'Race Direction');
+      setPreviewFailed(false);
+      setError('');
+    }
+  }, [open, defaultAuthor]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
+
+  const trimmedUrl = imageUrl.trim();
+  const hasValidHttpsUrl =
+    trimmedUrl.length === 0 || trimmedUrl.startsWith('https://');
+  const previewSrc =
+    trimmedUrl && hasValidHttpsUrl && !previewFailed
+      ? trimmedUrl
+      : LEAGUE_IMAGES[imageKey];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (title.trim().length < 4) {
-      setError('Title must be at least 4 characters.');
+      setError('Headline must be at least 4 characters.');
       return;
     }
     if (excerpt.trim().length < 10) {
-      setError('Excerpt must be at least 10 characters.');
+      setError('Short description must be at least 10 characters.');
       return;
     }
     if (body.trim().length < 20) {
       setError('Article body must be at least 20 characters.');
+      return;
+    }
+    if (!hasValidHttpsUrl || trimmedUrl.length > 500) {
+      setError('Photo URL must start with https:// and be under 500 characters.');
+      return;
+    }
+    const cleanAuthor = authorName.trim() || 'Race Direction';
+    if (cleanAuthor.length < 2) {
+      setError('Author name must be at least 2 characters.');
       return;
     }
 
@@ -155,19 +232,25 @@ export function ArticleComposerModal({
         excerpt: excerpt.trim(),
         body: body.trim(),
         category,
-        authorName: authorName.trim() || 'Race Direction',
+        authorName: cleanAuthor,
         imageKey,
+        ...(trimmedUrl ? { imageUrl: trimmedUrl } : {}),
         status: 'published',
-        featured: false,
-        readMinutes: Math.max(1, Math.min(30, Math.round(body.trim().split(/\s+/).length / 180) || 2)),
+        featured,
+        readMinutes: Math.max(
+          1,
+          Math.min(30, Math.round(body.trim().split(/\s+/).length / 180) || 2)
+        ),
         publishedDateLabel: `${dd}/${mm}/${yy}`,
       });
       setTitle('');
       setExcerpt('');
       setBody('');
+      setImageUrl('');
+      setFeatured(false);
       onClose();
     } catch {
-      setError('Unable to publish article. Check admin permissions.');
+      setError('Unable to publish article. Check your editor permissions and try again.');
     } finally {
       setSaving(false);
     }
@@ -178,18 +261,23 @@ export function ArticleComposerModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Publish news article"
+      aria-label="Editors news template"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#13161D] border border-white/12 rounded-lg p-6 space-y-5"
+        className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#13161D] border border-white/12 rounded-lg p-6 space-y-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 pb-3">
-          <h2 className="font-display text-3xl font-bold text-[#F5F7FA]">
-            Publish News Bulletin
-          </h2>
+        <div className="flex items-start justify-between border-b border-white/10 pb-3.5 gap-3">
+          <div>
+            <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#FF6B00]">
+              Editors Only · Public Template
+            </p>
+            <h2 className="font-display-italic text-3xl uppercase text-[#F5F7FA] mt-0.5 leading-none">
+              Create News Panel
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -200,25 +288,123 @@ export function ArticleComposerModal({
           </button>
         </div>
 
-        <div className="space-y-4">
+        {/* Cover Photo Picker */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <ImageIcon className="w-4 h-4 text-[#FF6B00]" />
+            <span className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#D1D7E0]">
+              1. Cover Photo
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+            <div className="sm:col-span-5 aspect-[16/10] bg-[#0A0B0E] border border-white/12 rounded-md overflow-hidden">
+              <img
+                src={previewSrc}
+                alt="Cover preview"
+                onError={() => setPreviewFailed(true)}
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            <div className="sm:col-span-7 space-y-3">
+              <div>
+                <label
+                  htmlFor="article-image-url"
+                  className="block text-xs text-[#9AA3B2] mb-1"
+                >
+                  Paste Photo Link (https:// — optional)
+                </label>
+                <input
+                  id="article-image-url"
+                  type="text"
+                  maxLength={500}
+                  value={imageUrl}
+                  onChange={(e) => {
+                    setImageUrl(e.target.value);
+                    setPreviewFailed(false);
+                  }}
+                  placeholder="https://example.com/race-photo.jpg"
+                  className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA] placeholder:text-[#6B7485]"
+                />
+                {!hasValidHttpsUrl && (
+                  <p className="text-[11px] text-[#FF6B00] mt-1">
+                    Please enter a link starting with https://
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <p className="text-xs text-[#9AA3B2] mb-1.5">
+                  Or choose an official paddock photo:
+                </p>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {LEAGUE_IMAGE_OPTIONS.map((opt) => {
+                    const active = !trimmedUrl && imageKey === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => {
+                          setImageKey(opt.key);
+                          setImageUrl('');
+                          setPreviewFailed(false);
+                        }}
+                        title={opt.label}
+                        className={`relative aspect-[4/3] rounded-sm overflow-hidden border-2 transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[#FF6B00]'
+                            : 'border-white/10 hover:border-white/35'
+                        }`}
+                      >
+                        <img
+                          src={LEAGUE_IMAGES[opt.key]}
+                          alt={opt.label}
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Panel Copy */}
+        <div className="space-y-4 pt-2 border-t border-white/10">
+          <p className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#D1D7E0]">
+            2. News Panel and Description
+          </p>
+
           <div>
-            <label className="block text-xs text-[#9AA3B2] mb-1">Title</label>
+            <label
+              htmlFor="article-title"
+              className="block text-xs text-[#9AA3B2] mb-1"
+            >
+              Headline
+            </label>
             <input
+              id="article-title"
               type="text"
               maxLength={140}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Headline for the paddock"
+              placeholder="Write a clear headline for the paddock"
               className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-[#9AA3B2] mb-1">
+              <label
+                htmlFor="article-category"
+                className="block text-xs text-[#9AA3B2] mb-1"
+              >
                 Category
               </label>
               <select
+                id="article-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as NewsCategory)}
                 className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
@@ -231,8 +417,14 @@ export function ArticleComposerModal({
               </select>
             </div>
             <div>
-              <label className="block text-xs text-[#9AA3B2] mb-1">Author</label>
+              <label
+                htmlFor="article-author"
+                className="block text-xs text-[#9AA3B2] mb-1"
+              >
+                Author Name
+              </label>
               <input
+                id="article-author"
                 type="text"
                 maxLength={60}
                 value={authorName}
@@ -243,33 +435,86 @@ export function ArticleComposerModal({
           </div>
 
           <div>
-            <label className="block text-xs text-[#9AA3B2] mb-1">Excerpt</label>
+            <label
+              htmlFor="article-excerpt"
+              className="block text-xs text-[#9AA3B2] mb-1"
+            >
+              Short Description (shown on News cards)
+            </label>
             <input
+              id="article-excerpt"
               type="text"
               maxLength={320}
               value={excerpt}
               onChange={(e) => setExcerpt(e.target.value)}
-              placeholder="Short 1-line summary shown on cards"
+              placeholder="Write a concise summary for readers"
               className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
             />
           </div>
 
           <div>
-            <label className="block text-xs text-[#9AA3B2] mb-1">Body</label>
+            <label
+              htmlFor="article-body"
+              className="block text-xs text-[#9AA3B2] mb-1"
+            >
+              Full Article Text
+            </label>
             <textarea
+              id="article-body"
               rows={6}
               maxLength={5000}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Write the full paddock report..."
+              placeholder="Write the full paddock report, race recap, or announcement..."
               className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
             />
           </div>
+
+          <label className="flex items-center gap-2.5 text-xs text-[#C7CEDB] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={featured}
+              onChange={(e) => setFeatured(e.target.checked)}
+              className="accent-[#FF6B00] w-4 h-4 rounded-sm"
+            />
+            Highlight as a featured story
+          </label>
         </div>
 
-        {error && <p className="text-xs text-[#FF6B00]">{error}</p>}
+        {/* Live Card Preview */}
+        <div className="space-y-2.5 pt-2 border-t border-white/10">
+          <p className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#9AA3B2]">
+            Public Card Preview
+          </p>
+          <div className="border border-white/12 bg-[#0A0B0E] rounded-md overflow-hidden flex flex-col sm:flex-row">
+            <div className="sm:w-44 aspect-[16/10] sm:aspect-auto bg-[#12141A] shrink-0 overflow-hidden">
+              <img
+                src={previewSrc}
+                alt="Preview thumbnail"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="p-4 min-w-0 flex-1 space-y-1.5">
+              <p className="text-[11px] font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
+                {category} · {authorName.trim() || 'Race Direction'}
+              </p>
+              <p className="font-display-italic text-xl uppercase text-[#F5F7FA] leading-snug truncate">
+                {title.trim() || 'Your headline appears here'}
+              </p>
+              <p className="text-xs text-[#9AA3B2] line-clamp-2">
+                {excerpt.trim() || 'Your short description appears here for all public visitors.'}
+              </p>
+            </div>
+          </div>
+        </div>
 
-        <div className="flex justify-end gap-3 pt-2">
+        {error && (
+          <p className="text-xs text-[#FF6B00] font-medium" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="flex justify-end gap-3 pt-2 border-t border-white/10">
           <button
             type="button"
             onClick={onClose}
@@ -280,9 +525,9 @@ export function ArticleComposerModal({
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2.5 bg-[#FF6B00] text-white text-sm font-semibold rounded-md hover:bg-[#E05E00] disabled:opacity-60 cursor-pointer"
+            className="px-6 py-2.5 bg-[#FF6B00] text-white font-display italic font-bold text-sm tracking-[0.06em] uppercase rounded-sm hover:bg-[#E05E00] disabled:opacity-60 cursor-pointer"
           >
-            {saving ? 'Publishing...' : 'Publish Article'}
+            {saving ? 'Publishing...' : 'Publish Publicly'}
           </button>
         </div>
       </form>

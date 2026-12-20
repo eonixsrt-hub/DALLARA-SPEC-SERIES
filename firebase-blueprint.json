@@ -39,6 +39,12 @@
           "type": "string",
           "enum": ["hero_fuji", "paddock_launch", "suzuka_action", "garage_detail", "fantasy_pitwall"]
         },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https://.*)$",
+          "description": "Optional external HTTPS cover photo URL for editor-published news bulletins."
+        },
         "status": {
           "type": "string",
           "enum": ["published", "draft"]
@@ -209,20 +215,49 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Delegated editor record managed strictly by the league owner.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["label", "addedAt"]
     }
   },
   "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Delegated editors allowed to publish news and record race results."
+    },
     "/newsArticles/{articleId}": {
       "schema": { "$ref": "#/entities/NewsArticle" },
       "description": "Official league news articles and race previews."
     },
     "/raceResults/{roundId}": {
       "schema": { "$ref": "#/entities/RaceResult" },
-      "description": "Official Season 1 race and sprint finishing orders."
+      "description": "Official DSS1 Season 1 race and sprint finishing orders."
     },
     "/fantasyTeams/{ownerId}": {
       "schema": { "$ref": "#/entities/FantasyTeam" },
-      "description": "Publicly ranked Fantasy squads keyed strictly by authenticated owner UID."
+      "description": "Publicly ranked DSS1 Fantasy squads keyed strictly by authenticated owner UID."
+    },
+    "/d2RaceResults/{roundId}": {
+      "schema": { "$ref": "#/entities/RaceResult" },
+      "description": "Official DSS2 Season 1 race finishing orders."
+    },
+    "/d2FantasyTeams/{ownerId}": {
+      "schema": { "$ref": "#/entities/FantasyTeam" },
+      "description": "Publicly ranked DSS2 Fantasy squads keyed strictly by authenticated owner UID."
     }
   }
 }

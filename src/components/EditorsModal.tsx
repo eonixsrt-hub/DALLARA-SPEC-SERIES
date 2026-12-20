@@ -1,5 +1,5 @@
 import { ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 
 export interface EditorEntry {
   uid: string;
@@ -28,6 +28,14 @@ export function EditorsModal({
   const [saving, setSaving] = useState(false);
   const [removingUid, setRemovingUid] = useState<string | null>(null);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -74,8 +82,12 @@ export function EditorsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="editors-modal-title"
+      onClick={onClose}
     >
-      <div className="w-full max-w-lg bg-[#12141A] border border-white/12 rounded-md overflow-hidden shadow-2xl">
+      <div
+        className="w-full max-w-lg bg-[#12141A] border border-white/12 rounded-md overflow-hidden shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-5 h-5 text-[#FF6B00] shrink-0" />

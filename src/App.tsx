@@ -24,13 +24,19 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { FantasyPage } from './components/FantasyPage';
 import { Footer } from './components/Footer';
 import { HomePage } from './components/HomePage';
+import { MembershipPage } from './components/MembershipPage';
 import { NewsPage } from './components/NewsPage';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { RaceDetailModal } from './components/RaceDetailModal';
 import { RegulationsPage } from './components/RegulationsPage';
+import { SettingsPage } from './components/SettingsPage';
+import { SponsorsPage } from './components/SponsorsPage';
 import { StorePage } from './components/StorePage';
 import { TeamsPage, TeamsViewTab } from './components/TeamsPage';
 import { TopBar } from './components/TopBar';
 import { DEFAULT_NEWS, DEFAULT_RESULTS } from './data/leagueData';
+import { useFollowedDrivers } from './hooks/useFollowedDrivers';
+import { useUserSettings } from './hooks/useUserSettings';
 import {
   auth,
   db,
@@ -64,6 +70,18 @@ function AppInner() {
   const [raceResults, setRaceResults] = useState<RaceResult[]>([]);
   const [leaderboard, setLeaderboard] = useState<FantasyTeam[]>([]);
   const [mySquad, setMySquad] = useState<FantasyTeam | null>(null);
+
+  const [d2RaceResults, setD2RaceResults] = useState<RaceResult[]>([]);
+  const [d2Leaderboard, setD2Leaderboard] = useState<FantasyTeam[]>([]);
+  const [d2MySquad, setD2MySquad] = useState<FantasyTeam | null>(null);
+
+  const { followedIds, isFollowing, toggleFollow } = useFollowedDrivers();
+  const {
+    settings,
+    updateSettings,
+    updateNotificationPref,
+    resetSettings,
+  } = useUserSettings();
 
   const [selectedRound, setSelectedRound] = useState<RaceRound | null>(null);
   const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(
@@ -124,58 +142,105 @@ function AppInner() {
     return unsub;
   }, []);
 
-  // Load public published news, race results, and leaderboard (quota-efficient one-time reads)
+  // Load public published news, race results, and leaderboards (non-aborting per collection)
   const loadPublicData = useCallback(async () => {
-    // News articles
-    try {
-      const newsQuery = query(
-        collection(db, 'newsArticles'),
-        where('status', '==', 'published'),
-        limit(30)
-      );
-      const snap = await getDocs(newsQuery);
-      const items: NewsArticle[] = [];
-      snap.forEach((docSnap) => {
-        items.push(docSnap.data() as NewsArticle);
-      });
-      setCloudNews(items);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, 'newsArticles');
-    }
+    const loadNews = async () => {
+      try {
+        const newsQuery = query(
+          collection(db, 'newsArticles'),
+          where('status', '==', 'published'),
+          limit(30)
+        );
+        const snap = await getDocs(newsQuery);
+        const items: NewsArticle[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as NewsArticle);
+        });
+        setCloudNews(items);
+      } catch (error) {
+        console.warn('Could not load newsArticles:', error);
+      }
+    };
 
-    // Race results
-    try {
-      const resQuery = query(
-        collection(db, 'raceResults'),
-        where('published', '==', true),
-        limit(20)
-      );
-      const snap = await getDocs(resQuery);
-      const items: RaceResult[] = [];
-      snap.forEach((docSnap) => {
-        items.push(docSnap.data() as RaceResult);
-      });
-      setRaceResults(items);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, 'raceResults');
-    }
+    const loadResults = async () => {
+      try {
+        const resQuery = query(
+          collection(db, 'raceResults'),
+          where('published', '==', true),
+          limit(20)
+        );
+        const snap = await getDocs(resQuery);
+        const items: RaceResult[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as RaceResult);
+        });
+        setRaceResults(items);
+      } catch (error) {
+        console.warn('Could not load raceResults:', error);
+      }
+    };
 
-    // Public fantasy leaderboard
-    try {
-      const fantQuery = query(
-        collection(db, 'fantasyTeams'),
-        where('publicLeaderboard', '==', true),
-        limit(50)
-      );
-      const snap = await getDocs(fantQuery);
-      const items: FantasyTeam[] = [];
-      snap.forEach((docSnap) => {
-        items.push(docSnap.data() as FantasyTeam);
-      });
-      setLeaderboard(items);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, 'fantasyTeams');
-    }
+    const loadLeaderboard = async () => {
+      try {
+        const fantQuery = query(
+          collection(db, 'fantasyTeams'),
+          where('publicLeaderboard', '==', true),
+          limit(50)
+        );
+        const snap = await getDocs(fantQuery);
+        const items: FantasyTeam[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as FantasyTeam);
+        });
+        setLeaderboard(items);
+      } catch (error) {
+        console.warn('Could not load fantasyTeams:', error);
+      }
+    };
+
+    const loadD2Results = async () => {
+      try {
+        const resQuery = query(
+          collection(db, 'd2RaceResults'),
+          where('published', '==', true),
+          limit(20)
+        );
+        const snap = await getDocs(resQuery);
+        const items: RaceResult[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as RaceResult);
+        });
+        setD2RaceResults(items);
+      } catch (error) {
+        console.warn('Could not load d2RaceResults:', error);
+      }
+    };
+
+    const loadD2Leaderboard = async () => {
+      try {
+        const fantQuery = query(
+          collection(db, 'd2FantasyTeams'),
+          where('publicLeaderboard', '==', true),
+          limit(50)
+        );
+        const snap = await getDocs(fantQuery);
+        const items: FantasyTeam[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as FantasyTeam);
+        });
+        setD2Leaderboard(items);
+      } catch (error) {
+        console.warn('Could not load d2FantasyTeams:', error);
+      }
+    };
+
+    await Promise.allSettled([
+      loadNews(),
+      loadResults(),
+      loadLeaderboard(),
+      loadD2Results(),
+      loadD2Leaderboard(),
+    ]);
   }, []);
 
   useEffect(() => {
@@ -185,28 +250,31 @@ function AppInner() {
     });
   }, [authReady, loadPublicData]);
 
-  // Load signed-in user's own Fantasy squad (even if private)
+  // Load signed-in user's own DSS1 and DSS2 Fantasy squads (even if private)
   useEffect(() => {
     if (!authReady || !user) {
       setMySquad(null);
+      setD2MySquad(null);
       return;
     }
     let cancelled = false;
     (async () => {
-      try {
-        const ref = doc(db, 'fantasyTeams', user.uid);
-        const snap = await getDoc(ref);
-        if (!cancelled) {
-          setMySquad(snap.exists() ? (snap.data() as FantasyTeam) : null);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          handleFirestoreError(
-            error,
-            OperationType.GET,
-            `fantasyTeams/${user.uid}`
-          );
-        }
+      const [d1Res, d2Res] = await Promise.allSettled([
+        getDoc(doc(db, 'fantasyTeams', user.uid)),
+        getDoc(doc(db, 'd2FantasyTeams', user.uid)),
+      ]);
+      if (cancelled) return;
+
+      if (d1Res.status === 'fulfilled') {
+        setMySquad(d1Res.value.exists() ? (d1Res.value.data() as FantasyTeam) : null);
+      } else {
+        console.warn(`Could not load fantasyTeams/${user.uid}:`, d1Res.reason);
+      }
+
+      if (d2Res.status === 'fulfilled') {
+        setD2MySquad(d2Res.value.exists() ? (d2Res.value.data() as FantasyTeam) : null);
+      } else {
+        console.warn(`Could not load d2FantasyTeams/${user.uid}:`, d2Res.reason);
       }
     })();
     return () => {
@@ -228,7 +296,7 @@ function AppInner() {
       const def = DEFAULT_RESULTS.find((d) => d.roundId === r.roundId);
       return {
         ...r,
-        fastestLapDriverId: r.fastestLapDriverId || def?.fastestLapDriverId || '',
+        fastestLapDriverId: r.fastestLapDriverId ?? def?.fastestLapDriverId ?? '',
         qualifyingOrder: r.qualifyingOrder ?? def?.qualifyingOrder ?? [],
         sprintQualifyingOrder:
           r.sprintQualifyingOrder ?? def?.sprintQualifyingOrder ?? [],
@@ -341,8 +409,11 @@ function AppInner() {
     if (!user) return;
     const path = `fantasyTeams/${user.uid}`;
     const ref = doc(db, 'fantasyTeams', user.uid);
+    let docExists = false;
     try {
-      if (mySquad) {
+      const snap = await getDoc(ref);
+      docExists = snap.exists();
+      if (docExists) {
         await updateDoc(ref, {
           managerName: data.managerName,
           teamName: data.teamName,
@@ -377,7 +448,7 @@ function AppInner() {
     } catch (error) {
       handleFirestoreError(
         error,
-        mySquad ? OperationType.UPDATE : OperationType.CREATE,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
         path
       );
     }
@@ -390,6 +461,74 @@ function AppInner() {
       await deleteDoc(doc(db, 'fantasyTeams', user.uid));
       setMySquad(null);
       setLeaderboard((prev) => prev.filter((item) => item.ownerId !== user.uid));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  };
+
+  const handleSaveD2Squad = async (data: {
+    managerName: string;
+    teamName: string;
+    driverIds: string[];
+    constructorId: string;
+    captainDriverId: string;
+    publicLeaderboard: boolean;
+  }) => {
+    if (!user) return;
+    const path = `d2FantasyTeams/${user.uid}`;
+    const ref = doc(db, 'd2FantasyTeams', user.uid);
+    let docExists = false;
+    try {
+      const snap = await getDoc(ref);
+      docExists = snap.exists();
+      if (docExists) {
+        await updateDoc(ref, {
+          managerName: data.managerName,
+          teamName: data.teamName,
+          driverIds: data.driverIds,
+          constructorId: data.constructorId,
+          captainDriverId: data.captainDriverId,
+          publicLeaderboard: data.publicLeaderboard,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          ownerId: user.uid,
+          managerName: data.managerName,
+          teamName: data.teamName,
+          driverIds: data.driverIds,
+          constructorId: data.constructorId,
+          captainDriverId: data.captainDriverId,
+          publicLeaderboard: data.publicLeaderboard,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const nextLocal: FantasyTeam = {
+        ownerId: user.uid,
+        ...data,
+      };
+      setD2MySquad(nextLocal);
+      setD2Leaderboard((prev) => {
+        const others = prev.filter((item) => item.ownerId !== user.uid);
+        return data.publicLeaderboard ? [nextLocal, ...others] : others;
+      });
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
+        path
+      );
+    }
+  };
+
+  const handleDeleteD2Squad = async () => {
+    if (!user) return;
+    const path = `d2FantasyTeams/${user.uid}`;
+    try {
+      await deleteDoc(doc(db, 'd2FantasyTeams', user.uid));
+      setD2MySquad(null);
+      setD2Leaderboard((prev) => prev.filter((item) => item.ownerId !== user.uid));
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }
@@ -456,6 +595,67 @@ function AppInner() {
     }
   };
 
+  const handleSaveD2RaceResult = async (payload: {
+    roundId: string;
+    roundNumber: number;
+    published: boolean;
+    poleDriverId: string;
+    fastestLapDriverId: string;
+    fastestLapTime: string;
+    raceOrder: string[];
+    sprintOrder: string[];
+  }) => {
+    if (!user || !isAdmin) return;
+    const path = `d2RaceResults/${payload.roundId}`;
+    const ref = doc(db, 'd2RaceResults', payload.roundId);
+    let docExists = false;
+
+    try {
+      const snap = await getDoc(ref);
+      docExists = snap.exists();
+      if (docExists) {
+        await updateDoc(ref, {
+          published: payload.published,
+          poleDriverId: payload.poleDriverId,
+          fastestLapDriverId: payload.fastestLapDriverId,
+          fastestLapTime: payload.fastestLapTime,
+          raceOrder: payload.raceOrder,
+          sprintOrder: payload.sprintOrder,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          roundId: payload.roundId,
+          roundNumber: payload.roundNumber,
+          published: payload.published,
+          poleDriverId: payload.poleDriverId,
+          fastestLapDriverId: payload.fastestLapDriverId,
+          fastestLapTime: payload.fastestLapTime,
+          raceOrder: payload.raceOrder,
+          sprintOrder: payload.sprintOrder,
+          updatedBy: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const nextResult: RaceResult = {
+        ...payload,
+        updatedBy: user.uid,
+      };
+      setD2RaceResults((prev) => {
+        const others = prev.filter((r) => r.roundId !== payload.roundId);
+        return [...others, nextResult];
+      });
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
+        path
+      );
+    }
+  };
+
   const handlePublishArticle = async (data: {
     id: string;
     title: string;
@@ -464,6 +664,7 @@ function AppInner() {
     category: NewsCategory;
     authorName: string;
     imageKey: ImageKey;
+    imageUrl?: string;
     status: 'published' | 'draft';
     featured: boolean;
     readMinutes: number;
@@ -471,14 +672,28 @@ function AppInner() {
   }) => {
     if (!user || !isAdmin) return;
     const path = `newsArticles/${data.id}`;
+    const cleanPayload = {
+      id: data.id,
+      title: data.title,
+      excerpt: data.excerpt,
+      body: data.body,
+      category: data.category,
+      authorName: data.authorName,
+      imageKey: data.imageKey,
+      ...(data.imageUrl ? { imageUrl: data.imageUrl } : {}),
+      status: data.status,
+      featured: data.featured,
+      readMinutes: data.readMinutes,
+      publishedDateLabel: data.publishedDateLabel,
+    };
     try {
       await setDoc(doc(db, 'newsArticles', data.id), {
-        ...data,
+        ...cleanPayload,
         authorId: user.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      setCloudNews((prev) => [{ ...data, authorId: user.uid }, ...prev]);
+      setCloudNews((prev) => [{ ...cleanPayload, authorId: user.uid }, ...prev]);
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, path);
     }
@@ -516,6 +731,7 @@ function AppInner() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0A0B0E] text-[#F5F7FA]">
+      <OfflineIndicator />
       <TopBar
         activePage={activePage}
         onNavigate={setActivePage}
@@ -525,7 +741,10 @@ function AppInner() {
           if (
             nextTier === 'd2' &&
             activePage !== 'rules' &&
-            activePage !== 'store'
+            activePage !== 'store' &&
+            activePage !== 'sponsors' &&
+            activePage !== 'membership' &&
+            activePage !== 'settings'
           ) {
             setActivePage('home');
           }
@@ -533,6 +752,10 @@ function AppInner() {
         user={user}
         isAdmin={isAdmin}
         isOwner={isOwnerAccount}
+        iconBg={settings.iconBg}
+        username={settings.username}
+        avatarUrl={settings.avatarUrl}
+        language={settings.language}
         onOpenEditors={handleOpenEditors}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
@@ -541,15 +764,35 @@ function AppInner() {
       <main className="flex-1">
         {tier === 'd2' &&
         activePage !== 'rules' &&
-        activePage !== 'store' ? (
+        activePage !== 'store' &&
+        activePage !== 'sponsors' &&
+        activePage !== 'membership' &&
+        activePage !== 'settings' ? (
           <D2Page
+            user={user}
+            isAdmin={isAdmin}
+            d2Results={d2RaceResults}
+            d2MySquad={d2MySquad}
+            d2Leaderboard={d2Leaderboard}
+            onSignIn={handleSignIn}
+            onSaveD2Result={handleSaveD2RaceResult}
+            onSaveD2Squad={handleSaveD2Squad}
+            onDeleteD2Squad={handleDeleteD2Squad}
+            isFollowing={isFollowing}
+            onToggleFollow={toggleFollow}
             onSwitchToD1={() => {
               setTier('d1');
               setActivePage('home');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onNavigate={(page) => {
-              if (page !== 'rules' && page !== 'store') {
+              if (
+                page !== 'rules' &&
+                page !== 'store' &&
+                page !== 'sponsors' &&
+                page !== 'membership' &&
+                page !== 'settings'
+              ) {
                 setTier('d1');
               }
               setActivePage(page);
@@ -564,6 +807,9 @@ function AppInner() {
                 driverStandings={standings.driverStandings}
                 constructorStandings={standings.constructorStandings}
                 completedRoundIds={completedRoundIds}
+                followedDriverIds={followedIds}
+                language={settings.language}
+                onToggleFollow={toggleFollow}
                 onNavigate={setActivePage}
                 onOpenRound={setSelectedRound}
                 onOpenArticle={setSelectedArticle}
@@ -597,12 +843,29 @@ function AppInner() {
                 onChangeTab={handleChangeTeamsTab}
                 initialTeamFilter={pendingTeamFilter}
                 onClearInitialTeam={() => setPendingTeamFilter(null)}
+                isFollowing={isFollowing}
+                onToggleFollow={toggleFollow}
               />
             )}
 
             {activePage === 'store' && <StorePage />}
 
+            {activePage === 'sponsors' && <SponsorsPage />}
+
+            {activePage === 'membership' && <MembershipPage />}
+
             {activePage === 'rules' && <RegulationsPage />}
+
+            {activePage === 'settings' && (
+              <SettingsPage
+                settings={settings}
+                user={user}
+                onUpdateSettings={updateSettings}
+                onUpdateNotificationPref={updateNotificationPref}
+                onResetSettings={resetSettings}
+                onSignIn={handleSignIn}
+              />
+            )}
 
             {activePage === 'fantasy' && (
               <FantasyPage
@@ -620,7 +883,7 @@ function AppInner() {
         )}
       </main>
 
-      <Footer onNavigate={setActivePage} />
+      <Footer onNavigate={setActivePage} language={settings.language} />
 
       <RaceDetailModal
         round={selectedRound}
@@ -639,6 +902,11 @@ function AppInner() {
 
       <ArticleComposerModal
         open={composerOpen}
+        defaultAuthor={
+          settings.username.trim() ||
+          user?.displayName?.slice(0, 32) ||
+          'Race Direction'
+        }
         onClose={() => setComposerOpen(false)}
         onPublish={handlePublishArticle}
       />

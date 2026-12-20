@@ -52,7 +52,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'title', 'excerpt', 'body', 'category', 'authorName',
-          'imageKey', 'status', 'featured', 'readMinutes',
+          'imageKey', 'imageUrl', 'status', 'featured', 'readMinutes',
           'publishedDateLabel', 'authorId', 'createdAt', 'updatedAt'
         ]) &&
         data.id is string && data.id.size() >= 2 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
@@ -62,6 +62,7 @@ service cloud.firestore {
         data.category in ['Championship', 'Race Report', 'Team News', 'Technical', 'Weekend Preview'] &&
         data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60 &&
         data.imageKey in ['hero_fuji', 'paddock_launch', 'suzuka_action', 'garage_detail', 'fantasy_pitwall'] &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500 && (data.imageUrl.size() == 0 || data.imageUrl.matches('^https://.*')))) &&
         data.status in ['published', 'draft'] &&
         data.featured is bool &&
         data.readMinutes is number && data.readMinutes >= 1 && data.readMinutes <= 30 &&
@@ -144,7 +145,7 @@ service cloud.firestore {
 
     // News articles: public read for published items; admin write
     match /newsArticles/{articleId} {
-      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
+      allow get: if isValidId(articleId) && (isAdmin() || (resource != null && resource.data.status == 'published'));
       allow list: if existing().status == 'published' || isAdmin();
       allow create: if isAdmin() && isValidId(articleId) && isValidNewsArticle(incoming()) &&
         incoming().id == articleId &&
@@ -158,13 +159,13 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'title', 'excerpt', 'body', 'category', 'authorName',
-          'imageKey', 'status', 'featured', 'readMinutes',
+          'imageKey', 'imageUrl', 'status', 'featured', 'readMinutes',
           'publishedDateLabel', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(articleId);
     }
 
-    // Race results: public read for published rounds; admin write
+    // Race results (DSS1): public read for published rounds; admin write
     match /raceResults/{roundId} {
       allow get: if isValidId(roundId) && (isAdmin() || (resource != null && resource.data.published == true));
       allow list: if existing().published == true || isAdmin();
@@ -187,9 +188,51 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(roundId);
     }
 
-    // Fantasy teams: public leaderboard entries contain zero PII; strict owner write
+    // Race results (DSS2): public read for published rounds; admin write
+    match /d2RaceResults/{roundId} {
+      allow get: if isValidId(roundId) && (isAdmin() || (resource != null && resource.data.published == true));
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isAdmin() && isValidId(roundId) && isValidRaceResult(incoming()) &&
+        incoming().roundId == roundId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(roundId) && isValidRaceResult(incoming()) &&
+        incoming().roundId == existing().roundId &&
+        incoming().roundNumber == existing().roundNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'published', 'poleDriverId', 'fastestLapDriverId',
+          'fastestLapTime', 'raceOrder', 'sprintOrder',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(roundId);
+    }
+
+    // Fantasy teams (DSS1): public leaderboard entries contain zero PII; strict owner write
     match /fantasyTeams/{ownerId} {
-      allow get: if isValidId(ownerId) && (existing().publicLeaderboard == true || isOwner(ownerId) || isAdmin());
+      allow get: if isValidId(ownerId) && (isOwner(ownerId) || isAdmin() || (resource != null && resource.data.publicLeaderboard == true));
+      allow list: if existing().publicLeaderboard == true || isAdmin();
+      allow create: if isOwner(ownerId) && isValidId(ownerId) && isValidFantasyTeam(incoming()) &&
+        incoming().ownerId == ownerId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(ownerId) && isValidId(ownerId) && isValidFantasyTeam(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'managerName', 'teamName', 'driverIds', 'constructorId',
+          'captainDriverId', 'publicLeaderboard', 'updatedAt'
+        ]);
+      allow delete: if isValidId(ownerId) && (isOwner(ownerId) || isAdmin());
+    }
+
+    // Fantasy teams (DSS2): public leaderboard entries contain zero PII; strict owner write
+    match /d2FantasyTeams/{ownerId} {
+      allow get: if isValidId(ownerId) && (isOwner(ownerId) || isAdmin() || (resource != null && resource.data.publicLeaderboard == true));
       allow list: if existing().publicLeaderboard == true || isAdmin();
       allow create: if isOwner(ownerId) && isValidId(ownerId) && isValidFantasyTeam(incoming()) &&
         incoming().ownerId == ownerId &&

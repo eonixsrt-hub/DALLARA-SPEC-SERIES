@@ -1,4 +1,4 @@
-import { CalendarPlus, Download, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarPlus, Download, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DRIVERS, getDriverById, getTeamById } from '../data/leagueData';
 import {
@@ -48,13 +48,26 @@ export function RaceDetailModal({
   useEffect(() => {
     setEditing(false);
     setError('');
-    setRaceOrder(result?.raceOrder || []);
-    setSprintOrder(result?.sprintOrder || []);
+    const nextRace = result?.raceOrder || [];
+    const nextSprint = result?.sprintOrder || [];
+    setRaceOrder(nextRace);
+    setSprintOrder(nextSprint);
     setPoleDriverId(result?.poleDriverId || '');
     setFastestLapDriverId(result?.fastestLapDriverId || '');
     setFastestLapTime(result?.fastestLapTime || '');
     setPublished(result?.published ?? true);
+    setAddRaceDriver(DRIVERS.find((d) => !nextRace.includes(d.id))?.id || '');
+    setAddSprintDriver(DRIVERS.find((d) => !nextSprint.includes(d.id))?.id || '');
   }, [round?.id, result]);
+
+  useEffect(() => {
+    if (!round) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [round, onClose]);
 
   if (!round) return null;
 
@@ -209,11 +222,26 @@ export function RaceDetailModal({
           {isAdmin && (
             <div className="flex items-center justify-between border-b border-white/8 pb-4">
               <p className="text-xs text-[#9AA3B2]">
-                Race Director Controls · Updates live Standings & Fantasy
+                Race Director Controls · Updates live Standings and Fantasy
               </p>
               <button
                 type="button"
-                onClick={() => setEditing((v) => !v)}
+                onClick={() => {
+                  if (editing) {
+                    const nextRace = result?.raceOrder || [];
+                    const nextSprint = result?.sprintOrder || [];
+                    setRaceOrder(nextRace);
+                    setSprintOrder(nextSprint);
+                    setPoleDriverId(result?.poleDriverId || '');
+                    setFastestLapDriverId(result?.fastestLapDriverId || '');
+                    setFastestLapTime(result?.fastestLapTime || '');
+                    setPublished(result?.published ?? true);
+                    setAddRaceDriver(DRIVERS.find((d) => !nextRace.includes(d.id))?.id || '');
+                    setAddSprintDriver(DRIVERS.find((d) => !nextSprint.includes(d.id))?.id || '');
+                    setError('');
+                  }
+                  setEditing((v) => !v);
+                }}
                 className="px-4 py-2 text-xs font-semibold bg-[#1A1E27] border border-white/15 rounded-md text-[#F5F7FA] hover:border-white/30 cursor-pointer"
               >
                 {editing ? 'Cancel Editing' : 'Record Official Result'}
@@ -283,7 +311,8 @@ export function RaceDetailModal({
                   <select
                     value={addRaceDriver}
                     onChange={(e) => setAddRaceDriver(e.target.value)}
-                    className="flex-1 px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
+                    disabled={DRIVERS.every((d) => raceOrder.includes(d.id))}
+                    className="flex-1 px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA] disabled:opacity-50"
                   >
                     {DRIVERS.filter((d) => !raceOrder.includes(d.id)).map(
                       (d) => (
@@ -295,17 +324,18 @@ export function RaceDetailModal({
                   </select>
                   <button
                     type="button"
+                    disabled={!addRaceDriver || raceOrder.includes(addRaceDriver)}
                     onClick={() => {
-                      if (!raceOrder.includes(addRaceDriver)) {
+                      if (addRaceDriver && !raceOrder.includes(addRaceDriver)) {
                         const next = [...raceOrder, addRaceDriver];
                         setRaceOrder(next);
                         const remaining = DRIVERS.find(
                           (d) => !next.includes(d.id)
                         );
-                        if (remaining) setAddRaceDriver(remaining.id);
+                        setAddRaceDriver(remaining?.id || '');
                       }
                     }}
-                    className="px-4 py-2 bg-[#1A1E27] border border-white/15 rounded-md text-xs font-semibold text-[#F5F7FA] inline-flex items-center gap-1 cursor-pointer"
+                    className="px-4 py-2 bg-[#1A1E27] border border-white/15 rounded-md text-xs font-semibold text-[#F5F7FA] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" /> Add
                   </button>
@@ -324,15 +354,46 @@ export function RaceDetailModal({
                           </span>
                           {d?.name || dId}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRaceOrder(raceOrder.filter((id) => id !== dId))
-                          }
-                          className="text-[#9AA3B2] hover:text-[#FF6B00] p-1 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            aria-label={`Move ${d?.name || dId} up`}
+                            onClick={() => {
+                              const next = [...raceOrder];
+                              [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                              setRaceOrder(next);
+                            }}
+                            className="text-[#9AA3B2] hover:text-white p-1 disabled:opacity-25 cursor-pointer"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === raceOrder.length - 1}
+                            aria-label={`Move ${d?.name || dId} down`}
+                            onClick={() => {
+                              const next = [...raceOrder];
+                              [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                              setRaceOrder(next);
+                            }}
+                            className="text-[#9AA3B2] hover:text-white p-1 disabled:opacity-25 cursor-pointer"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${d?.name || dId}`}
+                            onClick={() => {
+                              const next = raceOrder.filter((id) => id !== dId);
+                              setRaceOrder(next);
+                              if (!addRaceDriver) setAddRaceDriver(dId);
+                            }}
+                            className="text-[#9AA3B2] hover:text-[#FF6B00] p-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -349,7 +410,8 @@ export function RaceDetailModal({
                     <select
                       value={addSprintDriver}
                       onChange={(e) => setAddSprintDriver(e.target.value)}
-                      className="flex-1 px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
+                      disabled={DRIVERS.every((d) => sprintOrder.includes(d.id))}
+                      className="flex-1 px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA] disabled:opacity-50"
                     >
                       {DRIVERS.filter((d) => !sprintOrder.includes(d.id)).map(
                         (d) => (
@@ -361,17 +423,18 @@ export function RaceDetailModal({
                     </select>
                     <button
                       type="button"
+                      disabled={!addSprintDriver || sprintOrder.includes(addSprintDriver)}
                       onClick={() => {
-                        if (!sprintOrder.includes(addSprintDriver)) {
+                        if (addSprintDriver && !sprintOrder.includes(addSprintDriver)) {
                           const next = [...sprintOrder, addSprintDriver];
                           setSprintOrder(next);
                           const remaining = DRIVERS.find(
                             (d) => !next.includes(d.id)
                           );
-                          if (remaining) setAddSprintDriver(remaining.id);
+                          setAddSprintDriver(remaining?.id || '');
                         }
                       }}
-                      className="px-4 py-2 bg-[#1A1E27] border border-white/15 rounded-md text-xs font-semibold text-[#F5F7FA] inline-flex items-center gap-1 cursor-pointer"
+                      className="px-4 py-2 bg-[#1A1E27] border border-white/15 rounded-md text-xs font-semibold text-[#F5F7FA] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add
                     </button>
@@ -390,17 +453,46 @@ export function RaceDetailModal({
                             </span>
                             {d?.name || dId}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSprintOrder(
-                                sprintOrder.filter((id) => id !== dId)
-                              )
-                            }
-                            className="text-[#9AA3B2] hover:text-[#FF6B00] p-1 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              aria-label={`Move ${d?.name || dId} up`}
+                              onClick={() => {
+                                const next = [...sprintOrder];
+                                [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                setSprintOrder(next);
+                              }}
+                              className="text-[#9AA3B2] hover:text-white p-1 disabled:opacity-25 cursor-pointer"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === sprintOrder.length - 1}
+                              aria-label={`Move ${d?.name || dId} down`}
+                              onClick={() => {
+                                const next = [...sprintOrder];
+                                [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                setSprintOrder(next);
+                              }}
+                              className="text-[#9AA3B2] hover:text-white p-1 disabled:opacity-25 cursor-pointer"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${d?.name || dId}`}
+                              onClick={() => {
+                                const next = sprintOrder.filter((id) => id !== dId);
+                                setSprintOrder(next);
+                                if (!addSprintDriver) setAddSprintDriver(dId);
+                              }}
+                              className="text-[#9AA3B2] hover:text-[#FF6B00] p-1 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -415,7 +507,7 @@ export function RaceDetailModal({
                   onChange={(e) => setPublished(e.target.checked)}
                   className="accent-[#FF6B00]"
                 />
-                Publish official classification to Championship & Fantasy tables
+                Publish official classification to Championship and Fantasy tables
               </label>
 
               {error && <p className="text-xs text-[#FF6B00]">{error}</p>}

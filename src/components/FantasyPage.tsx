@@ -86,11 +86,16 @@ export function FantasyPage({
       setSelectedConstructor(mySquad.constructorId);
       setCaptainId(mySquad.captainDriverId);
       setPublicLeaderboard(mySquad.publicLeaderboard);
-    } else if (user?.displayName && !managerName) {
-      setManagerName(user.displayName.slice(0, 32));
+    } else {
+      setTeamName('');
+      setManagerName(user?.displayName?.slice(0, 32) || '');
+      setSelectedDrivers([]);
+      setSelectedConstructor('');
+      setCaptainId('');
+      setPublicLeaderboard(true);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mySquad, user?.uid]);
+    setFeedback(null);
+  }, [mySquad, user?.uid, user?.displayName]);
 
   const totalCost = useMemo(() => {
     let sum = 0;
@@ -826,7 +831,7 @@ export function FantasyPage({
 
             <div className="border border-white/8 bg-[#13161D] rounded-lg p-6 space-y-4">
               <h2 className="font-display text-2xl font-bold text-[#F5F7FA]">
-                Roster Rules & Integrity
+                Roster Rules and Integrity
               </h2>
               <ul className="space-y-3 text-sm text-[#C7CEDB] leading-relaxed">
                 <li>
@@ -839,7 +844,7 @@ export function FantasyPage({
                 </li>
                 <li>
                   <strong className="text-[#F5F7FA]">Constructor Scoring:</strong>{' '}
-                  Your chosen constructor earns the combined championship & bonus points of all its competing drivers.
+                  Your chosen constructor earns the combined championship and bonus points of all its competing drivers.
                 </li>
                 <li>
                   <strong className="text-[#F5F7FA]">Live Verified Scoring:</strong>{' '}

@@ -51,10 +51,13 @@ export function CalendarPage({
   };
 
   const filteredRounds = CALENDAR.filter((round) => {
-    const hasResult = Boolean(resultsByRound[round.id]?.published);
+    const result = resultsByRound[round.id];
+    const hasCompletedResult = Boolean(
+      result?.published && result.raceOrder.length > 0
+    );
     const isPastDate = round.dateISO < todayISO;
-    if (filter === 'upcoming') return !isPastDate && !hasResult;
-    if (filter === 'completed') return isPastDate || hasResult;
+    if (filter === 'upcoming') return !isPastDate && !hasCompletedResult;
+    if (filter === 'completed') return isPastDate || hasCompletedResult;
     if (filter === 'sprint') return round.isSprintWeekend;
     return true;
   });

@@ -38,6 +38,7 @@ input[type="text"],
 input[type="email"],
 input[type="search"],
 input[type="number"],
+input[type="url"],
 textarea {
   cursor: text !important;
 }
@@ -94,3 +95,150 @@ textarea {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ===========================
+   Light Mode Theme Overrides
+   =========================== */
+html.light {
+  color-scheme: light;
+}
+
+html.light,
+html.light body {
+  background-color: #F4F5F7;
+  color: #111318;
+}
+
+html.light header {
+  background-color: rgba(255, 255, 255, 0.94);
+  border-bottom-color: rgba(17, 19, 24, 0.1);
+}
+
+html.light footer {
+  background-color: #FFFFFF;
+  border-top-color: rgba(17, 19, 24, 0.1);
+}
+
+/* Invert black-on-white logo blends cleanly on light surfaces */
+html.light header .dss-header-logo-img,
+html.light footer .dss-footer-logo-img {
+  filter: none;
+  mix-blend-mode: multiply;
+}
+
+html.light .f1-hero-banner {
+  background-color: #ECEFF3;
+  background-image:
+    radial-gradient(ellipse 68% 95% at 92% 0%, rgba(255, 107, 0, 0.24) 0%, rgba(255, 140, 50, 0.08) 42%, rgba(236, 239, 243, 0) 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(244, 245, 247, 0.96) 100%),
+    repeating-linear-gradient(
+      118deg,
+      rgba(17, 19, 24, 0.04) 0px,
+      rgba(17, 19, 24, 0.04) 1px,
+      transparent 1px,
+      transparent 28px
+    );
+}
+
+html.light .f1-panel-bg {
+  background-color: #FFFFFF;
+  background-image: linear-gradient(
+    135deg,
+    rgba(17, 19, 24, 0.015) 0%,
+    rgba(255, 255, 255, 0) 48%,
+    rgba(255, 107, 0, 0.045) 100%
+  );
+}
+
+/* Surfaces & backgrounds (skipping elements explicitly marked data-keep-dark) */
+html.light [class~="bg-[#0A0B0E]"]:not([data-keep-dark]),
+html.light [class~="bg-[#0A0B0E]/95"]:not([data-keep-dark]),
+html.light [class~="bg-[#0A0B0E]/85"]:not([data-keep-dark]),
+html.light [class~="bg-[#0A0B0E]/80"]:not([data-keep-dark]),
+html.light [class~="bg-[#0B0D11]"]:not([data-keep-dark]) {
+  background-color: #F0F2F5;
+}
+
+html.light [class~="bg-[#0E1015]"]:not([data-keep-dark]),
+html.light [class~="bg-[#0E0F14]"]:not([data-keep-dark]),
+html.light [class~="bg-[#111318]"]:not([data-keep-dark]),
+html.light [class~="bg-[#12141A]"]:not([data-keep-dark]),
+html.light [class~="bg-[#13161D]"]:not([data-keep-dark]),
+html.light [class~="bg-[#14161D]"]:not([data-keep-dark]),
+html.light [class~="bg-[#161820]"]:not([data-keep-dark]),
+html.light [class~="bg-[#1A1D25]"]:not([data-keep-dark]),
+html.light [class~="bg-[#1A1E27]"]:not([data-keep-dark]) {
+  background-color: #FFFFFF;
+}
+
+html.light [class~="bg-white/5"]:not([data-keep-dark]) {
+  background-color: rgba(17, 19, 24, 0.04);
+}
+
+/* Borders & dividers */
+html.light [class*="border-white/"]:not([data-keep-dark]),
+html.light [class*="divide-white/"]:not([data-keep-dark]) > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(17, 19, 24, 0.12);
+}
+
+/* Text colours (excluding orange buttons & intentional dark blocks) */
+html.light [class~="text-[#F5F7FA]"]:not([data-keep-dark]):not([data-keep-dark] *) {
+  color: #111318;
+}
+html.light [class~="text-[#E2E6EE]"]:not([data-keep-dark]):not([data-keep-dark] *),
+html.light [class~="text-[#D1D7E0]"]:not([data-keep-dark]):not([data-keep-dark] *),
+html.light [class~="text-[#C7CEDB]"]:not([data-keep-dark]):not([data-keep-dark] *) {
+  color: #2A303C;
+}
+html.light [class~="text-[#B6BDC9]"]:not([data-keep-dark]):not([data-keep-dark] *),
+html.light [class~="text-[#A0A8B8]"]:not([data-keep-dark]):not([data-keep-dark] *),
+html.light [class~="text-[#9AA3B2]"]:not([data-keep-dark]):not([data-keep-dark] *) {
+  color: #535D6E;
+}
+html.light [class~="text-[#6B7485]"]:not([data-keep-dark]):not([data-keep-dark] *) {
+  color: #6B7485;
+}
+
+/* Hover text on neutral links/cards stays readable in light mode */
+html.light [class~="hover:text-white"]:hover:not([data-keep-dark]):not([class~="bg-[#FF6B00]"]) {
+  color: #111318;
+}
+html.light [class~="group-hover:text-white"]:not([data-keep-dark]) {
+  color: #111318;
+}
+html.light .group:hover [class~="group-hover:text-white"]:not([data-keep-dark]) {
+  color: #FF6B00;
+}
+
+/* Ensure white text inside orange buttons stays pure white */
+html.light [class~="bg-[#FF6B00]"],
+html.light [class~="bg-[#FF6B00]"] * {
+  color: #FFFFFF;
+}
+
+/* Crisp form inputs in Light Mode */
+html.light input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html.light select,
+html.light textarea {
+  background-color: #FFFFFF;
+  color: #111318;
+  border-color: rgba(17, 19, 24, 0.2);
+}
+
+/* Track outlines inside Upcoming Rounds cards */
+html.light svg path[stroke="#F5F7FA"] {
+  stroke: #1D222B;
+}
+
+/* Subtle shadows on elevated cards in Light Mode */
+html.light .f1-panel-bg,
+html.light [class~="rounded-md"][class~="bg-[#12141A]"]:not([data-keep-dark]) {
+  box-shadow: 0 1px 3px rgba(17, 19, 24, 0.06);
+}
+
+/* Preserve white text on explicit dark promo blocks */
+html.light [data-keep-dark] {
+  background-color: #0A0B0E;
+  color: #F5F7FA;
+}
+

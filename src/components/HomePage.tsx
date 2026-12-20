@@ -1,6 +1,7 @@
-import { ArrowRight, ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronRight, Crown, Star } from 'lucide-react';
 import { useState } from 'react';
-import { CALENDAR, DRIVERS, TEAMS } from '../data/leagueData';
+import { CALENDAR, DRIVERS, LEAGUE_IMAGES, TEAMS } from '../data/leagueData';
+import { AppLanguage, t } from '../lib/i18n';
 import { getCountdownText, getNextRoundIndex } from '../lib/scoring';
 import {
   ConstructorStanding,
@@ -9,6 +10,7 @@ import {
   PageRoute,
   RaceRound,
 } from '../types/league';
+import { resolveArticleImage } from './ArticleModals';
 import { TeamLogo } from './TeamLogo';
 
 interface HomePageProps {
@@ -16,6 +18,9 @@ interface HomePageProps {
   driverStandings: DriverStanding[];
   constructorStandings: ConstructorStanding[];
   completedRoundIds: Set<string>;
+  followedDriverIds: string[];
+  language?: AppLanguage;
+  onToggleFollow: (driverId: string) => void;
   onNavigate: (page: PageRoute) => void;
   onOpenRound: (round: RaceRound) => void;
   onOpenArticle: (article: NewsArticle) => void;
@@ -27,6 +32,9 @@ export function HomePage({
   driverStandings,
   constructorStandings,
   completedRoundIds,
+  followedDriverIds,
+  language = 'en-GB',
+  onToggleFollow,
   onNavigate,
   onOpenRound,
   onOpenArticle,
@@ -35,6 +43,11 @@ export function HomePage({
   const [standingsTab, setStandingsTab] = useState<'drivers' | 'constructors'>(
     'drivers'
   );
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  const followedRows = driverStandings
+    .map((row, idx) => ({ row, pos: idx + 1 }))
+    .filter(({ row }) => followedDriverIds.includes(row.driver.id));
 
   const nextIdx = getNextRoundIndex(CALENDAR);
   const nextRound = CALENDAR[nextIdx];
@@ -84,7 +97,7 @@ export function HomePage({
                   onClick={() => onOpenRound(nextRound)}
                   className="px-6 py-2.5 bg-[#FF6B00] text-white font-display italic font-bold text-sm tracking-[0.06em] uppercase rounded-sm hover:bg-[#E05E00] transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
                 >
-                  Open Race Weekend
+                  {t(language, 'home.openRaceWeekend')}
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <button
@@ -92,7 +105,7 @@ export function HomePage({
                   onClick={() => onNavigate('fantasy')}
                   className="px-5 py-2.5 border border-white/20 text-[#F5F7FA] font-display italic font-bold text-sm tracking-[0.06em] uppercase rounded-sm hover:border-white/40 transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  Fantasy Lineup
+                  {t(language, 'home.fantasyLineup')}
                 </button>
               </div>
             </div>
@@ -162,6 +175,132 @@ export function HomePage({
         </div>
       </section>
 
+      {/* Followed Drivers Strip (shown when >= 1 D1 driver is followed) */}
+      {followedRows.length > 0 && (
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-4">
+          <div className="flex items-end justify-between border-b border-white/10 pb-2.5">
+            <h2 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA] inline-flex items-center gap-2.5">
+              <Star className="w-5 h-5 text-[#FF6B00] fill-[#FF6B00]" />
+              {t(language, 'home.followedDrivers')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('drivers')}
+              className="font-display italic font-bold text-xs tracking-[0.08em] uppercase text-[#9AA3B2] hover:text-[#FF6B00] inline-flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              {t(language, 'home.manageGrid')}
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {followedRows.map(({ row, pos }) => (
+              <div
+                key={row.driver.id}
+                className="border border-white/10 bg-[#12141A] rounded-md overflow-hidden"
+              >
+                <div
+                  className="h-1 w-full"
+                  style={{ backgroundColor: row.team.primaryColor }}
+                />
+                <div className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono-num text-[11px] text-[#FF6B00]">
+                        P{pos} · #{row.driver.number}
+                      </p>
+                      <p className="font-display-italic text-2xl uppercase text-[#F5F7FA] leading-none truncate mt-0.5">
+                        {row.driver.name}
+                      </p>
+                      <p className="text-[11px] text-[#9AA3B2] truncate mt-1">
+                        {row.team.name}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onToggleFollow(row.driver.id)}
+                      aria-label={`Unfollow ${row.driver.name}`}
+                      className="text-[#FF6B00] hover:text-[#9AA3B2] transition-colors cursor-pointer shrink-0 p-1"
+                    >
+                      <Star className="w-4 h-4 fill-current" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/8 text-[11px]">
+                    <div>
+                      <span className="text-[#9AA3B2]">Pts</span>
+                      <p className="font-mono-num font-semibold text-[#F5F7FA]">
+                        {row.points}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[#9AA3B2]">Wins</span>
+                      <p className="font-mono-num font-semibold text-[#F5F7FA]">
+                        {row.wins}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[#9AA3B2]">Pod</span>
+                      <p className="font-mono-num font-semibold text-[#F5F7FA]">
+                        {row.podiums}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Premium Member Package Promo Banner */}
+      <section className="max-w-[1280px] mx-auto px-4 sm:px-6">
+        <button
+          type="button"
+          data-keep-dark="true"
+          onClick={() => onNavigate('membership')}
+          className="group relative w-full text-left overflow-hidden rounded-md border border-[#FF6B00]/55 bg-[#0A0B0E] hover:border-[#FF6B00] transition-colors cursor-pointer"
+        >
+          {/* Racing-orange top stripe & angled background sheen */}
+          <div className="h-1 w-full bg-gradient-to-r from-[#FF6B00] via-[#FF8533] to-[#FF6B00]" />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-1/2 bg-gradient-to-l from-[#FF6B00]/22 via-[#FF6B00]/8 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-8 -top-10 h-44 w-44 -skew-x-12 bg-[#FF6B00]/12 border-l border-[#FF6B00]/35"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-24 -bottom-10 h-32 w-6 -skew-x-12 bg-[#FF6B00]/20"
+          />
+
+          <div className="relative px-6 sm:px-8 py-6 sm:py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="flex items-start sm:items-center gap-4 min-w-0">
+              <div className="w-12 h-12 shrink-0 rounded-sm bg-[#FF6B00] text-[#0A0B0E] flex items-center justify-center shadow-lg shadow-[#FF6B00]/20">
+                <Crown className="w-6 h-6" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-display italic font-bold text-[11px] tracking-[0.14em] uppercase text-[#FF6B00]">
+                  Dallara Spec Series · VIP Access · €3.00
+                </p>
+                <h2 className="font-display-italic text-3xl sm:text-4xl lg:text-[2.6rem] uppercase text-[#F5F7FA] leading-none mt-1">
+                  {t(language, 'home.premiumPackage')}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#B6BDC9] mt-2">
+                  Inside intel · Live interview access · Early event news · 25–30% off store drops · Rewards &amp; VIP badge
+                </p>
+              </div>
+            </div>
+
+            <span className="shrink-0 self-start sm:self-center px-5 py-2.5 bg-[#FF6B00] group-hover:bg-[#E05E00] text-white font-display italic font-bold text-xs sm:text-sm tracking-[0.08em] uppercase rounded-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap">
+              {t(language, 'home.viewPackage')}
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </div>
+        </button>
+      </section>
+
       {/* Main Grid: News & Standings */}
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -169,14 +308,14 @@ export function HomePage({
           <div className="lg:col-span-8 space-y-5">
             <div className="flex items-end justify-between border-b border-white/10 pb-2.5">
               <h2 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA]">
-                Latest News
+                {t(language, 'home.latestNews')}
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('news')}
                 className="font-display italic font-bold text-xs tracking-[0.08em] uppercase text-[#9AA3B2] hover:text-[#FF6B00] inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
-                All News
+                {t(language, 'home.allNews')}
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -184,28 +323,48 @@ export function HomePage({
             {leadStory && (
               <article
                 onClick={() => onOpenArticle(leadStory)}
-                className="group cursor-pointer f1-panel-bg border border-white/10 rounded-md p-6 sm:p-8 hover:border-[#FF6B00]/60 transition-colors"
+                className="group cursor-pointer f1-panel-bg border border-white/10 rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
               >
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-3">
-                  <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
-                    {leadStory.category}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-num">
-                    {leadStory.publishedDateLabel}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{leadStory.readMinutes} min read</span>
+                <div className="aspect-[16/8] w-full bg-[#0A0B0E] overflow-hidden border-b border-white/10">
+                  <img
+                    src={
+                      failedImages[leadStory.id]
+                        ? LEAGUE_IMAGES[leadStory.imageKey] ||
+                          LEAGUE_IMAGES.paddock_launch
+                        : resolveArticleImage(leadStory)
+                    }
+                    alt={leadStory.title}
+                    onError={() =>
+                      setFailedImages((prev) => ({
+                        ...prev,
+                        [leadStory.id]: true,
+                      }))
+                    }
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
                 </div>
-                <h3 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA] leading-tight group-hover:text-white text-balance">
-                  {leadStory.title}
-                </h3>
-                <p className="text-sm sm:text-base text-[#B6BDC9] mt-3 leading-relaxed max-w-2xl">
-                  {leadStory.excerpt}
-                </p>
-                <p className="text-xs text-[#9AA3B2] mt-5">
-                  By {leadStory.authorName}
-                </p>
+                <div className="p-6 sm:p-8">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-3">
+                    <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
+                      {leadStory.category}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-num">
+                      {leadStory.publishedDateLabel}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{leadStory.readMinutes} min read</span>
+                  </div>
+                  <h3 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA] leading-tight group-hover:text-white text-balance">
+                    {leadStory.title}
+                  </h3>
+                  <p className="text-sm sm:text-base text-[#B6BDC9] mt-3 leading-relaxed max-w-2xl">
+                    {leadStory.excerpt}
+                  </p>
+                  <p className="text-xs text-[#9AA3B2] mt-5">
+                    By {leadStory.authorName}
+                  </p>
+                </div>
               </article>
             )}
 
@@ -214,23 +373,43 @@ export function HomePage({
                 <article
                   key={story.id}
                   onClick={() => onOpenArticle(story)}
-                  className="group cursor-pointer flex flex-col border border-white/10 bg-[#12141A] rounded-md p-5 hover:border-[#FF6B00]/60 transition-colors"
+                  className="group cursor-pointer flex flex-col border border-white/10 bg-[#12141A] rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
                 >
-                  <p className="text-xs text-[#9AA3B2] mb-2">
-                    <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
-                      {story.category}
-                    </span>{' '}
-                    ·{' '}
-                    <span className="font-mono-num">
-                      {story.publishedDateLabel}
-                    </span>
-                  </p>
-                  <h4 className="font-display-italic text-xl uppercase text-[#F5F7FA] leading-snug group-hover:text-white line-clamp-3 flex-1">
-                    {story.title}
-                  </h4>
-                  <p className="text-xs text-[#6B7485] mt-4 pt-3 border-t border-white/8">
-                    {story.readMinutes} min read
-                  </p>
+                  <div className="aspect-[16/9] w-full bg-[#0A0B0E] overflow-hidden border-b border-white/10">
+                    <img
+                      src={
+                        failedImages[story.id]
+                          ? LEAGUE_IMAGES[story.imageKey] ||
+                            LEAGUE_IMAGES.paddock_launch
+                          : resolveArticleImage(story)
+                      }
+                      alt={story.title}
+                      onError={() =>
+                        setFailedImages((prev) => ({
+                          ...prev,
+                          [story.id]: true,
+                        }))
+                      }
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  </div>
+                  <div className="p-4 flex flex-col flex-1">
+                    <p className="text-xs text-[#9AA3B2] mb-2">
+                      <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
+                        {story.category}
+                      </span>{' '}
+                      ·{' '}
+                      <span className="font-mono-num">
+                        {story.publishedDateLabel}
+                      </span>
+                    </p>
+                    <h4 className="font-display-italic text-xl uppercase text-[#F5F7FA] leading-snug group-hover:text-white line-clamp-3 flex-1">
+                      {story.title}
+                    </h4>
+                    <p className="text-xs text-[#6B7485] mt-4 pt-3 border-t border-white/8">
+                      {story.readMinutes} min read
+                    </p>
+                  </div>
                 </article>
               ))}
             </div>
@@ -240,14 +419,14 @@ export function HomePage({
           <div className="lg:col-span-4 space-y-5">
             <div className="flex items-end justify-between border-b border-white/10 pb-2.5">
               <h2 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA]">
-                Standings
+                {t(language, 'home.standings')}
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('standings')}
                 className="font-display italic font-bold text-xs tracking-[0.08em] uppercase text-[#9AA3B2] hover:text-[#FF6B00] inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
-                Full Table
+                {t(language, 'home.fullTable')}
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -375,14 +554,14 @@ export function HomePage({
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-5">
         <div className="flex items-end justify-between border-b border-white/10 pb-2.5">
           <h2 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA]">
-            Constructors
+            {t(language, 'home.constructors')}
           </h2>
           <button
             type="button"
             onClick={() => onNavigate('teams')}
             className="font-display italic font-bold text-xs tracking-[0.08em] uppercase text-[#9AA3B2] hover:text-[#FF6B00] inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
-            All Teams
+            {t(language, 'home.allTeams')}
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
@@ -458,14 +637,14 @@ export function HomePage({
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-5">
         <div className="flex items-end justify-between border-b border-white/10 pb-2.5">
           <h2 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA]">
-            Upcoming Rounds
+            {t(language, 'home.upcomingRounds')}
           </h2>
           <button
             type="button"
             onClick={() => onNavigate('calendar')}
             className="font-display italic font-bold text-xs tracking-[0.08em] uppercase text-[#9AA3B2] hover:text-[#FF6B00] inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
-            Full Calendar
+            {t(language, 'home.fullCalendar')}
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>

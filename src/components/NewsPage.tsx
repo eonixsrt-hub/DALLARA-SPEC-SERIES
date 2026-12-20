@@ -1,6 +1,8 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { LEAGUE_IMAGES } from '../data/leagueData';
 import { NewsArticle, NewsCategory } from '../types/league';
+import { resolveArticleImage } from './ArticleModals';
 import { PageBanner } from './PageBanner';
 
 interface NewsPageProps {
@@ -86,29 +88,41 @@ export function NewsPage({
             {lead && (
               <article
                 onClick={() => onOpenArticle(lead)}
-                className="group cursor-pointer f1-panel-bg border border-white/12 rounded-md p-7 sm:p-10 hover:border-[#FF6B00]/60 transition-colors"
+                className="group cursor-pointer f1-panel-bg border border-white/12 rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors grid grid-cols-1 lg:grid-cols-12"
               >
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-3">
-                  <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
-                    {lead.category}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-num">
-                    {lead.publishedDateLabel}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{lead.readMinutes} min read</span>
+                <div className="lg:col-span-5 aspect-[16/10] lg:aspect-auto bg-[#0A0B0E] overflow-hidden">
+                  <img
+                    src={resolveArticleImage(lead)}
+                    alt={lead.title}
+                    onError={(e) => {
+                      e.currentTarget.src = LEAGUE_IMAGES[lead.imageKey] || LEAGUE_IMAGES.paddock_launch;
+                    }}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
                 </div>
-                <h2 className="font-display-italic text-3xl sm:text-5xl uppercase text-[#F5F7FA] leading-tight text-balance max-w-4xl group-hover:text-white">
-                  {lead.title}
-                </h2>
-                <p className="text-base sm:text-lg text-[#B6BDC9] mt-4 max-w-3xl leading-relaxed">
-                  {lead.excerpt}
-                </p>
-                <p className="text-xs text-[#9AA3B2] mt-6">
-                  By {lead.authorName}
-                  {lead.status === 'draft' ? ' · Draft' : ''}
-                </p>
+                <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-3">
+                    <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
+                      {lead.category}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-num">
+                      {lead.publishedDateLabel}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{lead.readMinutes} min read</span>
+                  </div>
+                  <h2 className="font-display-italic text-3xl sm:text-4xl lg:text-5xl uppercase text-[#F5F7FA] leading-tight text-balance group-hover:text-white">
+                    {lead.title}
+                  </h2>
+                  <p className="text-sm sm:text-base text-[#B6BDC9] mt-4 max-w-2xl leading-relaxed">
+                    {lead.excerpt}
+                  </p>
+                  <p className="text-xs text-[#9AA3B2] mt-6">
+                    By {lead.authorName}
+                    {lead.status === 'draft' ? ' · Draft' : ''}
+                  </p>
+                </div>
               </article>
             )}
 
@@ -118,27 +132,39 @@ export function NewsPage({
                   <article
                     key={article.id}
                     onClick={() => onOpenArticle(article)}
-                    className="group cursor-pointer flex flex-col border border-white/10 bg-[#12141A] rounded-md p-6 hover:border-[#FF6B00]/60 transition-colors"
+                    className="group cursor-pointer flex flex-col border border-white/10 bg-[#12141A] rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
                   >
-                    <div className="flex items-center gap-2 text-xs text-[#9AA3B2] mb-3">
-                      <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
-                        {article.category}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono-num">
-                        {article.publishedDateLabel}
-                      </span>
+                    <div className="aspect-[16/9] bg-[#0A0B0E] overflow-hidden border-b border-white/8">
+                      <img
+                        src={resolveArticleImage(article)}
+                        alt={article.title}
+                        onError={(e) => {
+                          e.currentTarget.src = LEAGUE_IMAGES[article.imageKey] || LEAGUE_IMAGES.paddock_launch;
+                        }}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
                     </div>
-                    <h3 className="font-display-italic text-2xl uppercase text-[#F5F7FA] leading-snug mb-3 group-hover:text-white">
-                      {article.title}
-                    </h3>
-                    <p className="text-sm text-[#9AA3B2] line-clamp-3 leading-relaxed flex-1">
-                      {article.excerpt}
-                    </p>
-                    <p className="text-xs text-[#6B7485] mt-5 pt-4 border-t border-white/8">
-                      {article.authorName} · {article.readMinutes} min read
-                      {article.status === 'draft' ? ' · Draft' : ''}
-                    </p>
+                    <div className="p-6 flex flex-col flex-1">
+                      <div className="flex items-center gap-2 text-xs text-[#9AA3B2] mb-3">
+                        <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
+                          {article.category}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono-num">
+                          {article.publishedDateLabel}
+                        </span>
+                      </div>
+                      <h3 className="font-display-italic text-2xl uppercase text-[#F5F7FA] leading-snug mb-3 group-hover:text-white">
+                        {article.title}
+                      </h3>
+                      <p className="text-sm text-[#9AA3B2] line-clamp-3 leading-relaxed flex-1">
+                        {article.excerpt}
+                      </p>
+                      <p className="text-xs text-[#6B7485] mt-5 pt-4 border-t border-white/8">
+                        {article.authorName} · {article.readMinutes} min read
+                        {article.status === 'draft' ? ' · Draft' : ''}
+                      </p>
+                    </div>
                   </article>
                 ))}
               </div>

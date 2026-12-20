@@ -1,12 +1,13 @@
-import { ArrowLeft, BookOpen, CalendarPlus, Check, Copy, Download } from 'lucide-react';
-import { useState } from 'react';
+import { User } from 'firebase/auth';
+import { ArrowLeft, BookOpen, CalendarPlus, Check, Copy, Download, Star, Trophy } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import {
   D2_CALENDAR,
   D2_DRIVERS,
   D2_RACE_TIME_LABEL,
   D2_TEAMS,
+  D2Round,
   D2Team,
-  getD2TeamById,
 } from '../data/d2Data';
 import {
   buildD2CalendarIcs,
@@ -16,22 +17,52 @@ import {
   getD2GoogleCalendarUrl,
   getWebcalUrl,
 } from '../lib/calendar';
-import { getCountdownText, getNextRoundIndex } from '../lib/scoring';
-import { PageRoute } from '../types/league';
+import { computeD2Standings, getCountdownText, getNextRoundIndex } from '../lib/scoring';
+import { FantasyTeam, PageRoute, RaceResult } from '../types/league';
+import { D2FantasySection } from './D2FantasySection';
+import { D2RaceResultModal } from './D2RaceResultModal';
 import { PageBanner } from './PageBanner';
 
 interface D2PageProps {
   onSwitchToD1: () => void;
   onNavigate: (page: PageRoute) => void;
+  user: User | null;
+  isAdmin: boolean;
+  d2Results: RaceResult[];
+  d2MySquad: FantasyTeam | null;
+  d2Leaderboard: FantasyTeam[];
+  onSignIn: () => void;
+  onSaveD2Result: (payload: {
+    roundId: string;
+    roundNumber: number;
+    published: boolean;
+    poleDriverId: string;
+    fastestLapDriverId: string;
+    fastestLapTime: string;
+    raceOrder: string[];
+    sprintOrder: string[];
+  }) => Promise<void>;
+  onSaveD2Squad: (data: {
+    managerName: string;
+    teamName: string;
+    driverIds: string[];
+    constructorId: string;
+    captainDriverId: string;
+    publicLeaderboard: boolean;
+  }) => Promise<void>;
+  onDeleteD2Squad: () => Promise<void>;
+  isFollowing: (driverId: string) => boolean;
+  onToggleFollow: (driverId: string) => void;
 }
 
-type D2Tab = 'overview' | 'calendar' | 'teams' | 'standings';
+type D2Tab = 'overview' | 'calendar' | 'teams' | 'standings' | 'fantasy';
 
 const D2_TABS: { id: D2Tab; label: string }[] = [
   { id: 'overview', label: 'OVERVIEW' },
   { id: 'calendar', label: 'CALENDAR (8)' },
   { id: 'teams', label: 'TEAMS & DRIVERS' },
   { id: 'standings', label: 'STANDINGS' },
+  { id: 'fantasy', label: 'FANTASY' },
 ];
 
 function D2TeamBadge({ team, size = 'md' }: { team: D2Team; size?: 'xs' | 'sm' | 'md' }) {
@@ -58,7 +89,7 @@ function D2TeamBadge({ team, size = 'md' }: { team: D2Team; size?: 'xs' | 'sm' |
 
   return (
     <div
-      className={`${dim} rounded-sm border border-white/15 shrink-0 flex items-center justify-center font-display italic font-bold text-[#0A0B0E]`}
+      className={`${dim} rounded-sm border border-white/15 shrink-0 flex items-center justify-center font-display italic font-bold`}
       style={{
         backgroundColor: team.primaryColor,
         color: team.primaryColor === '#C8F904' ? '#0A0B0E' : '#FFFFFF',
@@ -69,10 +100,35 @@ function D2TeamBadge({ team, size = 'md' }: { team: D2Team; size?: 'xs' | 'sm' |
   );
 }
 
-export function D2Page({ onSwitchToD1, onNavigate }: D2PageProps) {
+export function D2Page({
+  onSwitchToD1,
+  onNavigate,
+  user,
+  isAdmin,
+  d2Results,
+  d2MySquad,
+  d2Leaderboard,
+  onSignIn,
+  onSaveD2Result,
+  onSaveD2Squad,
+  onDeleteD2Squad,
+  isFollowing,
+  onToggleFollow,
+}: D2PageProps) {
   const [tab, setTab] = useState<D2Tab>('overview');
   const [standingsView, setStandingsView] = useState<'drivers' | 'constructors'>('drivers');
   const [copiedFeed, setCopiedFeed] = useState(false);
+  const [selectedRound, setSelectedRound] = useState<D2Round | null>(null);
+
+  const d2Standings = useMemo(() => computeD2Standings(d2Results), [d2Results]);
+  const d2ResultsByRound = useMemo(() => {
+    const map: Record<string, RaceResult> = {};
+    for (const r of d2Results) {
+      map[r.roundId] = r;
+    }
+    return map;
+  }, [d2Results]);
+  const completedCount = d2Results.filter((r) => r.published && r.raceOrder.length > 0).length;
 
   const nextIdx = getNextRoundIndex(D2_CALENDAR);
   const nextRound = D2_CALENDAR[nextIdx];
@@ -157,6 +213,14 @@ export function D2Page({ onSwitchToD1, onNavigate }: D2PageProps) {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setTab('fantasy')}
+                    className="px-4 py-2 bg-[#1A1E27] hover:bg-[#232936] border border-white/12 text-[#F5F7FA] font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Trophy className="w-3.5 h-3.5 text-[#FF6B00]" />
+                    DSS2 Fantasy
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onNavigate('rules')}
                     className="px-4 py-2 bg-[#1A1E27] hover:bg-[#232936] border border-white/12 text-[#F5F7FA] font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
                   >
@@ -205,7 +269,7 @@ export function D2Page({ onSwitchToD1, onNavigate }: D2PageProps) {
                 { label: 'Rounds', value: `${D2_CALENDAR.length}` },
                 { label: 'Teams', value: `${D2_TEAMS.length}` },
                 { label: 'Drivers', value: `${D2_DRIVERS.length}` },
-                { label: 'Eligibility', value: '< B' },
+                { label: 'Classified', value: `${completedCount} / ${D2_CALENDAR.length}` },
               ].map((stat) => (
                 <div
                   key={stat.label}
@@ -290,7 +354,7 @@ export function D2Page({ onSwitchToD1, onNavigate }: D2PageProps) {
                 DSS2 Season 1 Calendar
               </h2>
               <span className="text-xs text-[#9AA3B2]">
-                8 rounds · {D2_RACE_TIME_LABEL}
+                8 rounds · {D2_RACE_TIME_LABEL} · Tap any round for results{isAdmin ? ' / edit' : ''}
               </span>
             </div>
 
@@ -342,69 +406,83 @@ export function D2Page({ onSwitchToD1, onNavigate }: D2PageProps) {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {D2_CALENDAR.map((round) => (
-                <div
-                  key={round.id}
-                  className="border border-white/10 bg-[#12141A] rounded-md p-6 flex flex-col justify-between gap-5"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-2">
-                        <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
-                          Round {round.roundNumber}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{round.country}</span>
-                        {round.isSeasonFinale && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="text-[#F5F7FA] font-semibold">
-                              Season Finale
-                            </span>
-                          </>
-                        )}
+              {D2_CALENDAR.map((round) => {
+                const res = d2ResultsByRound[round.id];
+                const hasResult = Boolean(res?.published && res.raceOrder.length > 0);
+                return (
+                  <div
+                    key={round.id}
+                    onClick={() => setSelectedRound(round)}
+                    className="border border-white/10 hover:border-[#FF6B00]/60 bg-[#12141A] rounded-md p-6 flex flex-col justify-between gap-5 cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-2">
+                          <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
+                            Round {round.roundNumber}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{round.country}</span>
+                          {hasResult && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-emerald-400 font-semibold">
+                                Classified
+                              </span>
+                            </>
+                          )}
+                          {round.isSeasonFinale && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-[#F5F7FA] font-semibold">
+                                Season Finale
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <h3 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA] leading-tight">
+                          {round.circuit}
+                        </h3>
+                        <p className="text-sm text-[#9AA3B2] mt-1">{round.name}</p>
                       </div>
-                      <h3 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA] leading-tight">
-                        {round.circuit}
-                      </h3>
-                      <p className="text-sm text-[#9AA3B2] mt-1">{round.name}</p>
-                    </div>
-                    <svg
-                      viewBox="0 0 100 80"
-                      className="w-24 h-16 shrink-0"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d={round.trackPathSvg}
-                        stroke="#F5F7FA"
-                        strokeOpacity="0.85"
-                        strokeWidth="2.8"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </div>
-                  <div className="pt-4 border-t border-white/8 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <span className="font-mono-num text-[#D1D7E0]">
-                      SAT {round.dateLabel} · 4:00 PM GMT
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <span className="text-[#9AA3B2]">
-                        {round.lengthKm} km · {round.turns} turns
-                      </span>
-                      <a
-                        href={getD2GoogleCalendarUrl(round)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#FF6B00] hover:text-[#E05E00] font-semibold inline-flex items-center gap-1 transition-colors"
+                      <svg
+                        viewBox="0 0 100 80"
+                        className="w-24 h-16 shrink-0"
+                        fill="none"
+                        aria-hidden="true"
                       >
-                        <CalendarPlus className="w-3.5 h-3.5" />
-                        Add
-                      </a>
+                        <path
+                          d={round.trackPathSvg}
+                          stroke="#F5F7FA"
+                          strokeOpacity="0.85"
+                          strokeWidth="2.8"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </div>
+                    <div className="pt-4 border-t border-white/8 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <span className="font-mono-num text-[#D1D7E0]">
+                        SAT {round.dateLabel} · 4:00 PM GMT
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[#9AA3B2]">
+                          {round.lengthKm} km · {round.turns} turns
+                        </span>
+                        <a
+                          href={getD2GoogleCalendarUrl(round)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[#FF6B00] hover:text-[#E05E00] font-semibold inline-flex items-center gap-1 transition-colors"
+                        >
+                          <CalendarPlus className="w-3.5 h-3.5" />
+                          Add
+                        </a>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
@@ -417,7 +495,7 @@ export function D2Page({ onSwitchToD1, onNavigate }: D2PageProps) {
                 DSS2 Teams &amp; Academy Roster
               </h2>
               <span className="text-xs text-[#9AA3B2]">
-                {D2_TEAMS.length} teams · {D2_DRIVERS.length} drivers
+                {D2_TEAMS.length} teams · {D2_DRIVERS.length} drivers · Star drivers to follow them
               </span>
             </div>
 
@@ -442,43 +520,62 @@ export function D2Page({ onSwitchToD1, onNavigate }: D2PageProps) {
                               {team.name}
                             </h3>
                             <p className="text-xs text-[#9AA3B2]">
-                              {team.type}
-                              {!team.colorsConfirmed ? ' · Colours TBC' : ''}
+                              {team.type} ·{' '}
+                              <span className="font-mono-num">
+                                ${team.fantasyPrice.toFixed(1)}M
+                              </span>
                             </p>
                           </div>
                         </div>
                       </div>
 
                       <div className="border-t border-white/8 divide-y divide-white/6">
-                        {members.map((driver) => (
-                          <div
-                            key={driver.id}
-                            className="py-3 flex items-center justify-between gap-3 text-sm"
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <span className="font-display-italic text-xl text-[#FF6B00] w-9 shrink-0">
-                                {driver.number === 'TBC' ? '—' : driver.number}
-                              </span>
-                              <div className="min-w-0">
-                                <p className="font-semibold text-[#F5F7FA] truncate">
-                                  {driver.name}
-                                </p>
-                                {driver.academyAffiliation && (
-                                  <p className="text-[11px] font-semibold text-[#FF6B00]">
-                                    Academy: {driver.academyAffiliation}
+                        {members.map((driver) => {
+                          const followed = isFollowing(driver.id);
+                          return (
+                            <div
+                              key={driver.id}
+                              className="py-3 flex items-center justify-between gap-3 text-sm"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <span className="font-display-italic text-xl text-[#FF6B00] w-9 shrink-0">
+                                  {driver.number === 'TBC' ? '—' : driver.number}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-[#F5F7FA] truncate">
+                                    {driver.name}
                                   </p>
-                                )}
+                                  <p className="text-[11px] text-[#9AA3B2]">
+                                    {driver.role} ·{' '}
+                                    <span className="font-mono-num">
+                                      ${driver.fantasyPrice.toFixed(1)}M
+                                    </span>
+                                    {driver.academyAffiliation && (
+                                      <span className="text-[#FF6B00] font-semibold">
+                                        {' '}
+                                        · {driver.academyAffiliation}
+                                      </span>
+                                    )}
+                                  </p>
+                                </div>
                               </div>
+                              <button
+                                type="button"
+                                onClick={() => onToggleFollow(driver.id)}
+                                aria-label={followed ? `Unfollow ${driver.name}` : `Follow ${driver.name}`}
+                                aria-pressed={followed}
+                                className={`px-2.5 py-1.5 rounded-sm border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer ${
+                                  followed
+                                    ? 'bg-[#FF6B00]/15 border-[#FF6B00] text-[#FF6B00]'
+                                    : 'bg-[#0A0B0E] border-white/12 text-[#9AA3B2] hover:text-[#F5F7FA]'
+                                }`}
+                              >
+                                <Star className={`w-3.5 h-3.5 ${followed ? 'fill-[#FF6B00]' : ''}`} />
+                                {followed ? 'Following' : 'Follow'}
+                              </button>
                             </div>
-                            <span className="text-xs text-[#9AA3B2] shrink-0">
-                              {driver.role === 'Reserve'
-                                ? 'Reserve'
-                                : driver.number === 'TBC'
-                                  ? 'No. TBC'
-                                  : 'Main Driver'}
-                            </span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
@@ -497,8 +594,9 @@ export function D2Page({ onSwitchToD1, onNavigate }: D2PageProps) {
                   DSS2 Season 1 Standings
                 </h2>
                 <p className="text-xs text-[#9AA3B2] mt-1">
-                  Pre-season table · Updates automatically once Round 1 Suzuka
-                  results are entered.
+                  {completedCount === 0
+                    ? 'Pre-season table · Updates automatically once Round 1 Suzuka results are entered.'
+                    : `Live standings after ${completedCount} classified ${completedCount === 1 ? 'round' : 'rounds'}.`}
                 </p>
               </div>
               <div className="flex items-center gap-1 p-1 bg-[#12141A] border border-white/12 rounded-sm">
@@ -521,45 +619,68 @@ export function D2Page({ onSwitchToD1, onNavigate }: D2PageProps) {
 
             {standingsView === 'drivers' ? (
               <div className="border border-white/10 bg-[#12141A] rounded-md overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full text-sm min-w-[680px]">
                   <thead>
                     <tr className="border-b border-white/10 text-[11px] font-display italic uppercase tracking-[0.08em] text-[#9AA3B2]">
                       <th className="py-3 px-4 text-left w-14">Pos</th>
                       <th className="py-3 px-4 text-left">Driver</th>
                       <th className="py-3 px-4 text-left">Team</th>
-                      <th className="py-3 px-4 text-right w-24">No.</th>
-                      <th className="py-3 px-4 text-right w-24">Pts</th>
+                      <th className="py-3 px-4 text-right w-16">Wins</th>
+                      <th className="py-3 px-4 text-right w-20">Podiums</th>
+                      <th className="py-3 px-4 text-right w-16">Poles</th>
+                      <th className="py-3 px-4 text-right w-20">Pts</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/6">
-                    {D2_DRIVERS.map((driver, idx) => {
-                      const team = getD2TeamById(driver.teamId)!;
+                    {d2Standings.driverStandings.map((row, idx) => {
+                      const followed = isFollowing(row.driver.id);
                       return (
-                        <tr key={driver.id} className="hover:bg-white/[0.02]">
+                        <tr key={row.driver.id} className="hover:bg-white/[0.02]">
                           <td className="py-3 px-4 font-mono-num text-[#9AA3B2]">
                             {idx + 1}
                           </td>
                           <td className="py-3 px-4">
-                            <span className="font-semibold text-[#F5F7FA]">
-                              {driver.name}
-                            </span>
-                            {driver.academyAffiliation && (
-                              <span className="ml-2 text-[11px] text-[#FF6B00] font-medium">
-                                ({driver.academyAffiliation})
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => onToggleFollow(row.driver.id)}
+                                aria-label={followed ? `Unfollow ${row.driver.name}` : `Follow ${row.driver.name}`}
+                                aria-pressed={followed}
+                                className="text-[#6B7485] hover:text-[#FF6B00] transition-colors cursor-pointer shrink-0"
+                              >
+                                <Star
+                                  className={`w-4 h-4 ${
+                                    followed ? 'text-[#FF6B00] fill-[#FF6B00]' : ''
+                                  }`}
+                                />
+                              </button>
+                              <span className="font-semibold text-[#F5F7FA]">
+                                {row.driver.name}
                               </span>
-                            )}
+                              {row.driver.academyAffiliation && (
+                                <span className="text-[11px] text-[#FF6B00] font-medium">
+                                  ({row.driver.academyAffiliation})
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-2 text-[#D1D7E0]">
-                              <D2TeamBadge team={team} size="xs" />
-                              <span>{team.name}</span>
+                              <D2TeamBadge team={row.team} size="xs" />
+                              <span>{row.team.name}</span>
                             </div>
                           </td>
-                          <td className="py-3 px-4 text-right font-mono-num text-[#9AA3B2]">
-                            {driver.number === 'TBC' ? '—' : `#${driver.number}`}
+                          <td className="py-3 px-4 text-right font-mono-num text-[#D1D7E0]">
+                            {row.wins}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono-num text-[#D1D7E0]">
+                            {row.podiums}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono-num text-[#D1D7E0]">
+                            {row.poles}
                           </td>
                           <td className="py-3 px-4 text-right font-mono-num font-bold text-[#F5F7FA]">
-                            0
+                            {row.points}
                           </td>
                         </tr>
                       );
@@ -569,51 +690,78 @@ export function D2Page({ onSwitchToD1, onNavigate }: D2PageProps) {
               </div>
             ) : (
               <div className="border border-white/10 bg-[#12141A] rounded-md overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full text-sm min-w-[600px]">
                   <thead>
                     <tr className="border-b border-white/10 text-[11px] font-display italic uppercase tracking-[0.08em] text-[#9AA3B2]">
                       <th className="py-3 px-4 text-left w-14">Pos</th>
                       <th className="py-3 px-4 text-left">Constructor</th>
                       <th className="py-3 px-4 text-left">Type</th>
-                      <th className="py-3 px-4 text-right w-24">Drivers</th>
-                      <th className="py-3 px-4 text-right w-24">Pts</th>
+                      <th className="py-3 px-4 text-right w-16">Wins</th>
+                      <th className="py-3 px-4 text-right w-20">Podiums</th>
+                      <th className="py-3 px-4 text-right w-16">Poles</th>
+                      <th className="py-3 px-4 text-right w-20">Pts</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/6">
-                    {D2_TEAMS.map((team, idx) => {
-                      const count = D2_DRIVERS.filter((d) => d.teamId === team.id).length;
-                      return (
-                        <tr key={team.id} className="hover:bg-white/[0.02]">
-                          <td className="py-3 px-4 font-mono-num text-[#9AA3B2]">
-                            {idx + 1}
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-2.5">
-                              <D2TeamBadge team={team} size="xs" />
-                              <span className="font-semibold text-[#F5F7FA]">
-                                {team.name}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-[#B6BDC9]">
-                            {team.type}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono-num text-[#9AA3B2]">
-                            {count}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono-num font-bold text-[#F5F7FA]">
-                            0
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {d2Standings.constructorStandings.map((row, idx) => (
+                      <tr key={row.team.id} className="hover:bg-white/[0.02]">
+                        <td className="py-3 px-4 font-mono-num text-[#9AA3B2]">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2.5">
+                            <D2TeamBadge team={row.team} size="xs" />
+                            <span className="font-semibold text-[#F5F7FA]">
+                              {row.team.name}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-[#B6BDC9]">
+                          {row.team.type}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono-num text-[#D1D7E0]">
+                          {row.wins}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono-num text-[#D1D7E0]">
+                          {row.podiums}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono-num text-[#D1D7E0]">
+                          {row.poles}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono-num font-bold text-[#F5F7FA]">
+                          {row.points}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
             )}
           </section>
         )}
+
+        {/* FANTASY */}
+        {tab === 'fantasy' && (
+          <D2FantasySection
+            user={user}
+            mySquad={d2MySquad}
+            leaderboard={d2Leaderboard}
+            driverFantasyPointsMap={d2Standings.driverFantasyPointsMap}
+            constructorFantasyPointsMap={d2Standings.constructorFantasyPointsMap}
+            onSignIn={onSignIn}
+            onSaveSquad={onSaveD2Squad}
+            onDeleteSquad={onDeleteD2Squad}
+          />
+        )}
       </div>
+
+      <D2RaceResultModal
+        round={selectedRound}
+        result={selectedRound ? d2ResultsByRound[selectedRound.id] : undefined}
+        isAdmin={isAdmin}
+        onClose={() => setSelectedRound(null)}
+        onSaveResult={onSaveD2Result}
+      />
     </div>
   );
 }

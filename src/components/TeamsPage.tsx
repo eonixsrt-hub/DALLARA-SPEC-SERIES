@@ -1,3 +1,4 @@
+import { Star } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DRIVERS, TEAMS } from '../data/leagueData';
 import { ConstructorStanding, DriverStanding } from '../types/league';
@@ -13,6 +14,8 @@ interface TeamsPageProps {
   onChangeTab: (tab: TeamsViewTab) => void;
   initialTeamFilter?: string | null;
   onClearInitialTeam?: () => void;
+  isFollowing: (driverId: string) => boolean;
+  onToggleFollow: (driverId: string) => void;
 }
 
 export function TeamsPage({
@@ -22,9 +25,11 @@ export function TeamsPage({
   onChangeTab,
   initialTeamFilter,
   onClearInitialTeam,
+  isFollowing,
+  onToggleFollow,
 }: TeamsPageProps) {
   const [teamFilter, setTeamFilter] = useState<string>('all');
-  const [roleFilter, setRoleFilter] = useState<'all' | 'main' | 'reserve'>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'main' | 'reserve' | 'following'>('all');
   const [standingsMode, setStandingsMode] = useState<'drivers' | 'constructors'>(
     'drivers'
   );
@@ -32,6 +37,7 @@ export function TeamsPage({
   useEffect(() => {
     if (initialTeamFilter) {
       setTeamFilter(initialTeamFilter);
+      setRoleFilter('all');
       onClearInitialTeam?.();
     }
   }, [initialTeamFilter, onClearInitialTeam]);
@@ -41,10 +47,13 @@ export function TeamsPage({
     constructorStandings.map((s) => [s.team.id, s])
   );
 
+  const followedD1Count = DRIVERS.filter((d) => isFollowing(d.id)).length;
+
   const filteredDrivers = DRIVERS.filter((driver) => {
     if (teamFilter !== 'all' && driver.teamId !== teamFilter) return false;
     if (roleFilter === 'main' && driver.role === 'Reserve') return false;
     if (roleFilter === 'reserve' && driver.role !== 'Reserve') return false;
+    if (roleFilter === 'following' && !isFollowing(driver.id)) return false;
     return true;
   });
 
@@ -59,7 +68,7 @@ export function TeamsPage({
       ? {
           kicker: 'Season 1 Grid',
           title: 'Drivers',
-          subtitle: 'All 17 registered main and reserve drivers competing in the Dallara SF23.',
+          subtitle: `All ${DRIVERS.length} registered main and reserve drivers competing in the Dallara SF23.`,
         }
       : {
           kicker: 'Season 1 Entry List',
@@ -250,99 +259,140 @@ export function TeamsPage({
                 ))}
               </div>
 
-              <div className="flex items-center gap-1 p-1 bg-[#12141A] border border-white/10 rounded-sm">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-[#12141A] border border-white/10 rounded-sm">
                 {(
                   [
                     { id: 'all', label: 'ALL SEATS' },
                     { id: 'main', label: 'MAIN' },
                     { id: 'reserve', label: 'RESERVE' },
-                  ] as { id: 'all' | 'main' | 'reserve'; label: string }[]
+                    { id: 'following', label: `FOLLOWING (${followedD1Count})` },
+                  ] as { id: 'all' | 'main' | 'reserve' | 'following'; label: string }[]
                 ).map((r) => (
                   <button
                     key={r.id}
                     type="button"
                     onClick={() => setRoleFilter(r.id)}
-                    className={`px-3 py-1.5 font-display italic font-bold text-xs tracking-[0.06em] rounded-sm transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 font-display italic font-bold text-xs tracking-[0.06em] rounded-sm transition-colors cursor-pointer inline-flex items-center gap-1 ${
                       roleFilter === r.id
                         ? 'bg-[#1E222D] text-[#F5F7FA]'
                         : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
                     }`}
                   >
+                    {r.id === 'following' && (
+                      <Star
+                        className={`w-3 h-3 ${
+                          followedD1Count > 0 ? 'text-[#FF6B00] fill-[#FF6B00]' : ''
+                        }`}
+                      />
+                    )}
                     {r.label}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredDrivers.map((driver) => {
-                const team = TEAMS.find((t) => t.id === driver.teamId)!;
-                const stats = driverStatsMap.get(driver.id);
+            {filteredDrivers.length === 0 ? (
+              <div className="border border-dashed border-white/12 bg-[#12141A] rounded-md p-10 text-center space-y-2">
+                <Star className="w-7 h-7 text-[#6B7485] mx-auto" />
+                <p className="font-display-italic text-xl uppercase text-[#F5F7FA]">
+                  {roleFilter === 'following' && followedD1Count === 0
+                    ? 'No Followed Drivers Yet'
+                    : 'No Drivers Match Filter'}
+                </p>
+                <p className="text-xs text-[#9AA3B2]">
+                  {roleFilter === 'following' && followedD1Count === 0
+                    ? 'Tap the Follow button on any driver card to pin them here and on your home dashboard.'
+                    : 'Try clearing your team or role filter.'}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredDrivers.map((driver) => {
+                  const team = TEAMS.find((t) => t.id === driver.teamId)!;
+                  const stats = driverStatsMap.get(driver.id);
+                  const followed = isFollowing(driver.id);
 
-                return (
-                  <div
-                    key={driver.id}
-                    className="border border-white/10 bg-[#12141A] rounded-md overflow-hidden flex flex-col hover:border-white/25 transition-colors"
-                  >
-                    <div className="flex h-1.5 w-full">
-                      <span
-                        className="flex-1"
-                        style={{ backgroundColor: team.primaryColor }}
-                      />
-                      <span
-                        className="flex-1"
-                        style={{ backgroundColor: team.secondaryColor }}
-                      />
-                      {team.tertiaryColor && (
+                  return (
+                    <div
+                      key={driver.id}
+                      className="border border-white/10 bg-[#12141A] rounded-md overflow-hidden flex flex-col hover:border-white/25 transition-colors"
+                    >
+                      <div className="flex h-1.5 w-full">
                         <span
                           className="flex-1"
-                          style={{ backgroundColor: team.tertiaryColor }}
+                          style={{ backgroundColor: team.primaryColor }}
                         />
-                      )}
-                    </div>
-                    <div className="p-5 flex flex-col flex-1 justify-between gap-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <TeamLogo team={team} size="sm" />
-                          <div className="min-w-0">
-                            <p className="text-xs text-[#9AA3B2] mb-0.5 truncate">
-                              {team.name} · {driver.role}
-                            </p>
-                            <h3 className="font-display-italic text-3xl uppercase text-[#F5F7FA] leading-none truncate">
-                              {driver.name}
-                            </h3>
+                        <span
+                          className="flex-1"
+                          style={{ backgroundColor: team.secondaryColor }}
+                        />
+                        {team.tertiaryColor && (
+                          <span
+                            className="flex-1"
+                            style={{ backgroundColor: team.tertiaryColor }}
+                          />
+                        )}
+                      </div>
+                      <div className="p-5 flex flex-col flex-1 justify-between gap-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <TeamLogo team={team} size="sm" />
+                            <div className="min-w-0">
+                              <p className="text-xs text-[#9AA3B2] mb-0.5 truncate">
+                                {team.name} · {driver.role}
+                              </p>
+                              <h3 className="font-display-italic text-3xl uppercase text-[#F5F7FA] leading-none truncate">
+                                {driver.name}
+                              </h3>
+                            </div>
                           </div>
+                          <span className="font-display-italic text-4xl font-mono-num text-white/20 leading-none shrink-0">
+                            {driver.number}
+                          </span>
                         </div>
-                        <span className="font-display-italic text-4xl font-mono-num text-white/20 leading-none shrink-0">
-                          {driver.number}
-                        </span>
-                      </div>
 
-                      <div className="pt-4 border-t border-white/8 grid grid-cols-3 gap-3 text-xs">
-                        <div>
-                          <p className="text-[#9AA3B2]">Points</p>
-                          <p className="font-mono-num text-base font-semibold text-[#F5F7FA] mt-0.5">
-                            {stats?.points ?? 0}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[#9AA3B2]">Podiums</p>
-                          <p className="font-mono-num text-base font-semibold text-[#F5F7FA] mt-0.5">
-                            {stats?.podiums ?? 0}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[#9AA3B2]">Fantasy</p>
-                          <p className="font-mono-num text-base font-semibold text-[#F5F7FA] mt-0.5">
-                            ${driver.fantasyPrice.toFixed(1)}M
-                          </p>
+                        <div className="pt-4 border-t border-white/8 flex items-end justify-between gap-3">
+                          <div className="grid grid-cols-3 gap-4 text-xs flex-1">
+                            <div>
+                              <p className="text-[#9AA3B2]">Points</p>
+                              <p className="font-mono-num text-base font-semibold text-[#F5F7FA] mt-0.5">
+                                {stats?.points ?? 0}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[#9AA3B2]">Podiums</p>
+                              <p className="font-mono-num text-base font-semibold text-[#F5F7FA] mt-0.5">
+                                {stats?.podiums ?? 0}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[#9AA3B2]">Fantasy</p>
+                              <p className="font-mono-num text-base font-semibold text-[#F5F7FA] mt-0.5">
+                                ${driver.fantasyPrice.toFixed(1)}M
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onToggleFollow(driver.id)}
+                            aria-label={followed ? `Unfollow ${driver.name}` : `Follow ${driver.name}`}
+                            aria-pressed={followed}
+                            className={`px-2.5 py-1.5 rounded-sm border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer ${
+                              followed
+                                ? 'bg-[#FF6B00]/15 border-[#FF6B00] text-[#FF6B00]'
+                                : 'bg-[#0A0B0E] border-white/12 text-[#9AA3B2] hover:text-[#F5F7FA]'
+                            }`}
+                          >
+                            <Star className={`w-3.5 h-3.5 ${followed ? 'fill-[#FF6B00]' : ''}`} />
+                            {followed ? 'Following' : 'Follow'}
+                          </button>
                         </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -390,44 +440,62 @@ export function TeamsPage({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/8">
-                    {driverStandings.map((row, idx) => (
-                      <tr
-                        key={row.driver.id}
-                        className="hover:bg-white/[0.02] transition-colors"
-                      >
-                        <td className="py-3.5 px-5 font-mono-num text-[#9AA3B2]">
-                          {idx + 1}
-                        </td>
-                        <td className="py-3.5 px-4 font-display italic font-bold text-lg uppercase text-[#F5F7FA]">
-                          {row.driver.name}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-2 text-[#C7CEDB]">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full border border-white/20 shrink-0"
-                              style={{ backgroundColor: row.team.primaryColor }}
-                              aria-hidden="true"
-                            />
-                            <span>{row.team.name}</span>
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 text-[#9AA3B2] text-xs">
-                          {row.driver.role}
-                        </td>
-                        <td className="py-3.5 px-4 text-right font-mono-num text-[#D1D7E0]">
-                          {row.wins}
-                        </td>
-                        <td className="py-3.5 px-4 text-right font-mono-num text-[#D1D7E0]">
-                          {row.podiums}
-                        </td>
-                        <td className="py-3.5 px-4 text-right font-mono-num text-[#D1D7E0]">
-                          {row.poles}
-                        </td>
-                        <td className="py-3.5 px-5 text-right font-mono-num font-semibold text-[#F5F7FA]">
-                          {row.points}
-                        </td>
-                      </tr>
-                    ))}
+                    {driverStandings.map((row, idx) => {
+                      const followed = isFollowing(row.driver.id);
+                      return (
+                        <tr
+                          key={row.driver.id}
+                          className="hover:bg-white/[0.02] transition-colors"
+                        >
+                          <td className="py-3.5 px-5 font-mono-num text-[#9AA3B2]">
+                            {idx + 1}
+                          </td>
+                          <td className="py-3.5 px-4 font-display italic font-bold text-lg uppercase text-[#F5F7FA]">
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => onToggleFollow(row.driver.id)}
+                                aria-label={followed ? `Unfollow ${row.driver.name}` : `Follow ${row.driver.name}`}
+                                aria-pressed={followed}
+                                className="text-[#6B7485] hover:text-[#FF6B00] transition-colors cursor-pointer shrink-0"
+                              >
+                                <Star
+                                  className={`w-4 h-4 ${
+                                    followed ? 'text-[#FF6B00] fill-[#FF6B00]' : ''
+                                  }`}
+                                />
+                              </button>
+                              <span>{row.driver.name}</span>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-2 text-[#C7CEDB]">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full border border-white/20 shrink-0"
+                                style={{ backgroundColor: row.team.primaryColor }}
+                                aria-hidden="true"
+                              />
+                              <span>{row.team.name}</span>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-[#9AA3B2] text-xs">
+                            {row.driver.role}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono-num text-[#D1D7E0]">
+                            {row.wins}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono-num text-[#D1D7E0]">
+                            {row.podiums}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono-num text-[#D1D7E0]">
+                            {row.poles}
+                          </td>
+                          <td className="py-3.5 px-5 text-right font-mono-num font-semibold text-[#F5F7FA]">
+                            {row.points}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               ) : (

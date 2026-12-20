@@ -9,6 +9,7 @@ export interface D2Team {
   secondaryColor: string;
   logoUrl?: string;
   colorsConfirmed: boolean;
+  fantasyPrice: number;
 }
 
 export interface D2Driver {
@@ -18,6 +19,7 @@ export interface D2Driver {
   teamId: string;
   role: 'Main Driver' | 'Reserve';
   academyAffiliation?: string;
+  fantasyPrice: number;
 }
 
 export interface D2Round {
@@ -52,6 +54,7 @@ export const D2_TEAMS: D2Team[] = [
     secondaryColor: '#F5F7FA',
     logoUrl: '/assets/aistudio/7D91CF8C-7B45-412A-BFE8-76C923F4BF8F_e8746bc2.jpeg',
     colorsConfirmed: true,
+    fantasyPrice: 28.0,
   },
   {
     id: 'wistula-racing',
@@ -62,6 +65,7 @@ export const D2_TEAMS: D2Team[] = [
     secondaryColor: '#F5F7FA',
     logoUrl: '/assets/aistudio/IMG_3629_3058b9f8.jpeg',
     colorsConfirmed: true,
+    fantasyPrice: 18.0,
   },
   {
     id: 'palith',
@@ -72,6 +76,7 @@ export const D2_TEAMS: D2Team[] = [
     secondaryColor: '#F5F7FA',
     logoUrl: '/assets/aistudio/IMG_3095_3067b7ee.jpeg',
     colorsConfirmed: true,
+    fantasyPrice: 25.0,
   },
   {
     id: 'brawn-egp',
@@ -82,6 +87,7 @@ export const D2_TEAMS: D2Team[] = [
     secondaryColor: '#F5F7FA',
     logoUrl: '/assets/aistudio/IMG_2918_41079232.jpeg',
     colorsConfirmed: true,
+    fantasyPrice: 24.0,
   },
   {
     id: 'lynix-gp',
@@ -92,6 +98,7 @@ export const D2_TEAMS: D2Team[] = [
     secondaryColor: '#F5F7FA',
     logoUrl: '/assets/aistudio/IMG_3628_fa740f8a.jpeg',
     colorsConfirmed: true,
+    fantasyPrice: 22.5,
   },
   {
     id: 'team-vra',
@@ -102,6 +109,7 @@ export const D2_TEAMS: D2Team[] = [
     secondaryColor: '#FFFFFF',
     logoUrl: '/assets/aistudio/IMG_3627_434b4b1e.jpeg',
     colorsConfirmed: true,
+    fantasyPrice: 21.5,
   },
 ];
 
@@ -114,6 +122,7 @@ export const D2_DRIVERS: D2Driver[] = [
     teamId: 'eonix-academy',
     role: 'Main Driver',
     academyAffiliation: 'EÔNIX ACADEMY',
+    fantasyPrice: 29.0,
   },
   {
     id: 'd2-allanski',
@@ -122,6 +131,7 @@ export const D2_DRIVERS: D2Driver[] = [
     teamId: 'eonix-academy',
     role: 'Main Driver',
     academyAffiliation: 'EÔNIX ACADEMY',
+    fantasyPrice: 27.5,
   },
   {
     id: 'd2-jeonsaux',
@@ -129,10 +139,18 @@ export const D2_DRIVERS: D2Driver[] = [
     number: '44',
     teamId: 'eonix-academy',
     role: 'Reserve',
+    fantasyPrice: 16.0,
   },
 
   // WISTULA RACING
-  { id: 'd2-prezydent', name: 'PREZYDENT', number: '10', teamId: 'wistula-racing', role: 'Main Driver' },
+  {
+    id: 'd2-prezydent',
+    name: 'PREZYDENT',
+    number: '10',
+    teamId: 'wistula-racing',
+    role: 'Main Driver',
+    fantasyPrice: 24.5,
+  },
 
   // PALITH
   {
@@ -142,11 +160,26 @@ export const D2_DRIVERS: D2Driver[] = [
     teamId: 'palith',
     role: 'Main Driver',
     academyAffiliation: 'EÔNIX ACADEMY',
+    fantasyPrice: 26.5,
   },
-  { id: 'd2-kszymczak', name: 'K. SZYMCZAK', number: '68', teamId: 'palith', role: 'Main Driver' },
+  {
+    id: 'd2-kszymczak',
+    name: 'K. SZYMCZAK',
+    number: '68',
+    teamId: 'palith',
+    role: 'Main Driver',
+    fantasyPrice: 23.5,
+  },
 
   // BRAWN EGP
-  { id: 'd2-vinnie', name: 'VINNIE', number: '12', teamId: 'brawn-egp', role: 'Main Driver' },
+  {
+    id: 'd2-vinnie',
+    name: 'VINNIE',
+    number: '12',
+    teamId: 'brawn-egp',
+    role: 'Main Driver',
+    fantasyPrice: 23.5,
+  },
   {
     id: 'd2-ashackel',
     name: 'ASHACKELL',
@@ -154,15 +187,44 @@ export const D2_DRIVERS: D2Driver[] = [
     teamId: 'brawn-egp',
     role: 'Main Driver',
     academyAffiliation: 'EÔNIX ACADEMY',
+    fantasyPrice: 25.5,
   },
 
   // LYNIX GP
-  { id: 'd2-saletti', name: 'SALETTI', number: '14', teamId: 'lynix-gp', role: 'Main Driver' },
-  { id: 'd2-maurixx', name: 'MAURIXX', number: '41', teamId: 'lynix-gp', role: 'Main Driver' },
+  {
+    id: 'd2-saletti',
+    name: 'SALETTI',
+    number: '14',
+    teamId: 'lynix-gp',
+    role: 'Main Driver',
+    fantasyPrice: 22.5,
+  },
+  {
+    id: 'd2-maurixx',
+    name: 'MAURIXX',
+    number: '41',
+    teamId: 'lynix-gp',
+    role: 'Main Driver',
+    fantasyPrice: 21.5,
+  },
 
   // TEAM VRA
-  { id: 'd2-monty', name: 'MONTY', number: '36', teamId: 'team-vra', role: 'Main Driver' },
-  { id: 'd2-kolosgaming', name: 'KOLOSGAMING', number: '79', teamId: 'team-vra', role: 'Main Driver' },
+  {
+    id: 'd2-monty',
+    name: 'MONTY',
+    number: '36',
+    teamId: 'team-vra',
+    role: 'Main Driver',
+    fantasyPrice: 21.0,
+  },
+  {
+    id: 'd2-kolosgaming',
+    name: 'KOLOSGAMING',
+    number: '79',
+    teamId: 'team-vra',
+    role: 'Main Driver',
+    fantasyPrice: 20.5,
+  },
 ];
 
 export const D2_CALENDAR: D2Round[] = [
