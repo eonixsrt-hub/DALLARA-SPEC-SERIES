@@ -34,5 +34,4 @@ Allow: /
 User-agent: Applebot-Extended
 Allow: /
 
-# Replace with your live production URL once deployed to your final domain:
-# Sitemap: https://your-domain.vercel.app/sitemap.xml
+Sitemap: https://dallara-spec-series.vercel.app/sitemap.xml

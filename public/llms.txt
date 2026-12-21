@@ -4,6 +4,7 @@
 
 ## Overview
 - **Series Name:** Dallara Spec Series (DSS)
+- **Website:** https://dallara-spec-series.vercel.app/
 - **Platform & Car:** Gran Turismo 7 — Dallara SF23 Super Formula
 - **Current Release:** Season 1 (App: Beta version 1.2)
 - **Contact:** eonixsrt@gmail.com
