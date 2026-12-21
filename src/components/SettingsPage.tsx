@@ -1,6 +1,7 @@
 import { User } from 'firebase/auth';
 import {
   Bell,
+  Bug,
   Check,
   ChevronDown,
   Download,
@@ -19,6 +20,7 @@ import {
 import { ChangeEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   findLocaleEntry,
+  getLocaleFlagCode,
   LocaleEntry,
   searchLocales,
   WORLD_LOCALES,
@@ -33,6 +35,7 @@ import {
   UserSettings,
 } from '../hooks/useUserSettings';
 import { t } from '../lib/i18n';
+import { CountryFlag } from './CountryFlag';
 
 interface SettingsPageProps {
   settings: UserSettings;
@@ -41,6 +44,7 @@ interface SettingsPageProps {
   onUpdateNotificationPref: (key: keyof NotificationPrefs, value: boolean) => void;
   onResetSettings: () => void;
   onSignIn: () => void;
+  onOpenBugCentre?: () => void;
 }
 
 const NOTIFICATION_ITEMS: {
@@ -103,6 +107,7 @@ export function SettingsPage({
   onUpdateNotificationPref,
   onResetSettings,
   onSignIn,
+  onOpenBugCentre,
 }: SettingsPageProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const savedTimerRef = useRef<number | null>(null);
@@ -167,6 +172,12 @@ export function SettingsPage({
   useEffect(() => {
     setHighlightedIdx(0);
   }, [localeQuery]);
+
+  useEffect(() => {
+    if (!localeMenuOpen) return;
+    const el = document.getElementById(`locale-option-${highlightedIdx}`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [highlightedIdx, localeMenuOpen]);
 
   const flashSaved = () => {
     setSavedBanner(true);
@@ -298,7 +309,7 @@ export function SettingsPage({
     }
   };
 
-  const handleTestNotification = () => {
+  const handleTestNotification = async () => {
     setNotifFeedback('');
     if (typeof window === 'undefined' || !('Notification' in window)) {
       setNotifFeedback('This browser does not support device notifications.');
@@ -309,9 +320,10 @@ export function SettingsPage({
       return;
     }
     try {
+      const customIcon = await renderCustomIconDataUrl(settings.iconBg, 192, true);
       new Notification('Dallara Spec Series', {
         body: 'Test alert active — your device is ready for DSS race weekend notifications.',
-        icon: '/pwa-192x192.png',
+        icon: customIcon || '/pwa-192x192.png',
       });
       setNotifFeedback('Test alert sent.');
     } catch {
@@ -364,7 +376,7 @@ export function SettingsPage({
               {t(lang, 'settings.appIcon')}
             </h2>
             <p className="text-xs sm:text-sm text-[#9AA3B2] mt-1.5">
-              Choose your Dallara Spec Series badge background for the header emblem, browser tab icon, and downloadable PNG icon.
+              Choose your Dallara Spec Series badge background for the header emblem, browser tab icon, PWA install icon, Apple Home Screen icon, and downloadable 512×512 PNG.
             </p>
           </div>
         </div>
@@ -431,11 +443,19 @@ export function SettingsPage({
                         borderColor: style.borderColor,
                       }}
                     >
+                      {(style.id === 'pride' || style.id === 'multicolour') && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-[radial-gradient(circle,rgba(10,11,14,0.48)_0%,rgba(10,11,14,0)_72%)]"
+                        />
+                      )}
                       <img
                         src="/assets/aistudio/IMG_2684_f3495f0c.jpeg"
                         alt=""
                         aria-hidden="true"
-                        className="w-7 h-7 object-contain invert mix-blend-screen"
+                        className={`relative w-7 h-7 object-contain invert mix-blend-screen ${
+                          style.id === 'blm' ? '-translate-y-[1px]' : ''
+                        }`}
                       />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -456,7 +476,7 @@ export function SettingsPage({
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
               <p className="text-[11px] text-[#9AA3B2] max-w-md leading-relaxed">
-                Note: iOS and Android lock an installed web app’s home-screen icon after install. Your chosen style updates live inside the app and browser tab, and you can export the 512×512 PNG for shortcuts.
+                This updates your header emblem, tab favicon, and the PWA install / Apple Touch icon automatically. Because iOS and Android lock an icon once added to your home screen, choose your style first and then install (or re-add) the app — or download the 512×512 PNG for custom shortcuts.
               </p>
               <button
                 type="button"
@@ -835,9 +855,11 @@ export function SettingsPage({
 
           {/* Active selection summary */}
           <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-md border border-[#FF6B00]/50 bg-[#FF6B00]/10 shrink-0 self-start">
-            <span className="text-xl leading-none" aria-hidden="true">
-              {activeLocale.flag}
-            </span>
+            <CountryFlag
+              flagCode={getLocaleFlagCode(activeLocale.locale)}
+              country={activeLocale.country}
+              size="lg"
+            />
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#F5F7FA] leading-tight whitespace-nowrap">
                 {activeLocale.nativeName}
@@ -862,6 +884,11 @@ export function SettingsPage({
               role="combobox"
               aria-expanded={localeMenuOpen}
               aria-controls="settings-language-listbox"
+              aria-activedescendant={
+                localeMenuOpen && filteredLocales[highlightedIdx]
+                  ? `locale-option-${highlightedIdx}`
+                  : undefined
+              }
               aria-autocomplete="list"
               aria-label="Search country or language"
               value={localeQuery}
@@ -931,6 +958,7 @@ export function SettingsPage({
                     return (
                       <li
                         key={`${entry.locale}-${entry.country}`}
+                        id={`locale-option-${idx}`}
                         role="option"
                         aria-selected={isSelected}
                       >
@@ -947,12 +975,11 @@ export function SettingsPage({
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className="text-xl leading-none shrink-0"
-                              aria-hidden="true"
-                            >
-                              {entry.flag}
-                            </span>
+                            <CountryFlag
+                              flagCode={getLocaleFlagCode(entry.locale)}
+                              country={entry.country}
+                              size="md"
+                            />
                             <div className="min-w-0">
                               <p className="text-sm font-semibold text-[#F5F7FA] truncate">
                                 {entry.nativeName}{' '}
@@ -995,6 +1022,30 @@ export function SettingsPage({
             : 'Your country and language preference are saved on this device. Full menu translation for this language is not bundled yet, so the interface falls back cleanly to English.'}
         </p>
       </section>
+
+      {/* Bug Report Centre shortcut */}
+      {onOpenBugCentre && (
+        <section className="border border-white/10 bg-[#12141A] rounded-md px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Bug className="w-5 h-5 text-[#FF6B00] shrink-0 mt-0.5" />
+            <div>
+              <h2 className="font-display-italic text-xl uppercase text-[#F5F7FA] leading-none">
+                Spotted a Bug?
+              </h2>
+              <p className="text-xs text-[#9AA3B2] mt-1">
+                Report layout issues, language bugs, or scoring errors in the Bug Report Centre.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenBugCentre}
+            className="px-4 py-2 border border-[#FF6B00]/50 text-[#FF6B00] hover:bg-[#FF6B00]/10 font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm cursor-pointer whitespace-nowrap"
+          >
+            Open Bug Report Centre
+          </button>
+        </section>
+      )}
 
       {/* Reset All */}
       <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-white/10">

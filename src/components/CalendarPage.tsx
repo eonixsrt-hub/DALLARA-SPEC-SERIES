@@ -1,5 +1,5 @@
 import { CalendarPlus, Check, Copy, Download } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CALENDAR, getDriverById, getTeamById } from '../data/leagueData';
 import {
   buildCalendarIcs,
@@ -24,15 +24,33 @@ export function CalendarPage({
 }: CalendarPageProps) {
   const [filter, setFilter] = useState<FilterMode>('all');
   const [copiedFeed, setCopiedFeed] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
   const nextIdx = getNextRoundIndex(CALENDAR);
   const todayISO = new Date().toISOString().slice(0, 10);
 
   const handleCopyFeedUrl = async () => {
     const url = getCalendarFeedUrl();
+    const scheduleReset = () => {
+      setCopiedFeed(true);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopiedFeed(false);
+        copiedTimerRef.current = null;
+      }, 2500);
+    };
     try {
       await navigator.clipboard.writeText(url);
-      setCopiedFeed(true);
-      setTimeout(() => setCopiedFeed(false), 2500);
+      scheduleReset();
     } catch {
       const textarea = document.createElement('textarea');
       textarea.value = url;
@@ -40,8 +58,7 @@ export function CalendarPage({
       textarea.select();
       document.execCommand('copy');
       document.body.removeChild(textarea);
-      setCopiedFeed(true);
-      setTimeout(() => setCopiedFeed(false), 2500);
+      scheduleReset();
     }
   };
 

@@ -45,7 +45,7 @@ export const SUPPORTED_CURRENCIES: CurrencyOption[] = [
   { code: 'JPY', label: 'Japanese Yen', decimals: 0 },
   { code: 'CHF', label: 'Swiss Franc', decimals: 2 },
   { code: 'BRL', label: 'Brazilian Real', decimals: 2 },
-  { code: 'PLN', label: 'Polish Zloty', decimals: 2 },
+  { code: 'PLN', label: 'Polish Złoty', decimals: 2 },
 ];
 
 // Mid-December 2026 ECB reference fallback rates (1 EUR = X currency).

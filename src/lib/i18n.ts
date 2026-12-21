@@ -127,6 +127,7 @@ export type TranslationKey =
   | 'nav.rules'
   | 'nav.fantasy'
   | 'nav.settings'
+  | 'nav.bugs'
   | 'nav.signIn'
   | 'nav.signOut'
   | 'home.latestNews'
@@ -171,6 +172,7 @@ const EN_GB: Record<TranslationKey, string> = {
   'nav.rules': 'RULES',
   'nav.fantasy': 'FANTASY',
   'nav.settings': 'SETTINGS',
+  'nav.bugs': 'BUG REPORTS',
   'nav.signIn': 'SIGN IN',
   'nav.signOut': 'Sign Out',
   'home.latestNews': 'Latest News',
@@ -226,6 +228,7 @@ const TRANSLATIONS: Record<
     'nav.rules': 'REGLAMENTO',
     'nav.fantasy': 'FANTASY',
     'nav.settings': 'AJUSTES',
+    'nav.bugs': 'ERRORES',
     'nav.signIn': 'ACCEDER',
     'nav.signOut': 'Cerrar sesión',
     'home.latestNews': 'Últimas noticias',
@@ -271,6 +274,7 @@ const TRANSLATIONS: Record<
     'nav.rules': 'RÈGLEMENT',
     'nav.fantasy': 'FANTASY',
     'nav.settings': 'PARAMÈTRES',
+    'nav.bugs': 'BUGS',
     'nav.signIn': 'CONNEXION',
     'nav.signOut': 'Déconnexion',
     'home.latestNews': 'Dernières actualités',
@@ -316,6 +320,7 @@ const TRANSLATIONS: Record<
     'nav.rules': 'REGELN',
     'nav.fantasy': 'FANTASY',
     'nav.settings': 'EINSTELLUNGEN',
+    'nav.bugs': 'FEHLER',
     'nav.signIn': 'ANMELDEN',
     'nav.signOut': 'Abmelden',
     'home.latestNews': 'Aktuelle News',
@@ -361,6 +366,7 @@ const TRANSLATIONS: Record<
     'nav.rules': 'REGRAS',
     'nav.fantasy': 'FANTASY',
     'nav.settings': 'DEFINIÇÕES',
+    'nav.bugs': 'ERROS',
     'nav.signIn': 'ENTRAR',
     'nav.signOut': 'Sair',
     'home.latestNews': 'Últimas notícias',
@@ -406,6 +412,7 @@ const TRANSLATIONS: Record<
     'nav.rules': 'REGOLAMENTO',
     'nav.fantasy': 'FANTASY',
     'nav.settings': 'IMPOSTAZIONI',
+    'nav.bugs': 'SEGNALAZIONI',
     'nav.signIn': 'ACCEDI',
     'nav.signOut': 'Esci',
     'home.latestNews': 'Ultime notizie',
@@ -451,6 +458,7 @@ const TRANSLATIONS: Record<
     'nav.rules': 'REGULAMIN',
     'nav.fantasy': 'FANTASY',
     'nav.settings': 'USTAWIENIA',
+    'nav.bugs': 'BŁĘDY',
     'nav.signIn': 'ZALOGUJ',
     'nav.signOut': 'Wyloguj',
     'home.latestNews': 'Najnowsze wiadomości',
@@ -496,6 +504,7 @@ const TRANSLATIONS: Record<
     'nav.rules': '規則',
     'nav.fantasy': 'ファンタジー',
     'nav.settings': '設定',
+    'nav.bugs': '不具合報告',
     'nav.signIn': 'ログイン',
     'nav.signOut': 'ログアウト',
     'home.latestNews': '最新ニュース',
@@ -541,6 +550,7 @@ const TRANSLATIONS: Record<
     'nav.rules': 'REGELS',
     'nav.fantasy': 'FANTASY',
     'nav.settings': 'INSTELLINGEN',
+    'nav.bugs': 'BUGS',
     'nav.signIn': 'INLOGGEN',
     'nav.signOut': 'Uitloggen',
     'home.latestNews': 'Laatste nieuws',

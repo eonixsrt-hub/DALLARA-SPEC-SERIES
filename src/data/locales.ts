@@ -202,6 +202,28 @@ export const WORLD_LOCALES: LocaleEntry[] = [
   { locale: 'to-TO', country: 'Tonga', language: 'Tongan', nativeName: 'Lea Fakatonga', flag: '🇹🇴', baseLang: 'en-GB', translated: false },
 ];
 
+const SUBDIVISION_FLAG_OVERRIDES: Record<string, string> = {
+  'cy-GB': 'gb-wls',
+  'gd-GB': 'gb-sct',
+  'ca-ES': 'es-ct',
+  'eu-ES': 'es-pv',
+  'gl-ES': 'es-ga',
+};
+
+export function getLocaleFlagCode(localeCode: string): string {
+  const override = SUBDIVISION_FLAG_OVERRIDES[localeCode];
+  if (override) return override;
+  const parts = localeCode.split('-');
+  return (parts[1] || 'gb').toLowerCase();
+}
+
+function normalizeSearch(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
 export function findLocaleEntry(localeCode: string): LocaleEntry {
   return (
     WORLD_LOCALES.find((entry) => entry.locale === localeCode) ??
@@ -210,14 +232,14 @@ export function findLocaleEntry(localeCode: string): LocaleEntry {
 }
 
 export function searchLocales(query: string): LocaleEntry[] {
-  const q = query.trim().toLowerCase();
+  const q = normalizeSearch(query.trim());
   if (!q) return WORLD_LOCALES;
   return WORLD_LOCALES.filter((entry) => {
-    if (entry.country.toLowerCase().includes(q)) return true;
-    if (entry.language.toLowerCase().includes(q)) return true;
-    if (entry.nativeName.toLowerCase().includes(q)) return true;
+    if (normalizeSearch(entry.country).includes(q)) return true;
+    if (normalizeSearch(entry.language).includes(q)) return true;
+    if (normalizeSearch(entry.nativeName).includes(q)) return true;
     if (entry.locale.toLowerCase().includes(q)) return true;
-    if (entry.aliases?.some((a) => a.toLowerCase().includes(q))) return true;
+    if (entry.aliases?.some((a) => normalizeSearch(a).includes(q))) return true;
     return false;
   });
 }

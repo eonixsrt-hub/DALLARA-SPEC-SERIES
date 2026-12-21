@@ -1,5 +1,5 @@
 import { Check, Copy, Crown, Mail, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CurrencyCode,
   MEMBERSHIP_PACKAGE,
@@ -20,6 +20,15 @@ export function MembershipPage() {
     useState<Record<CurrencyCode, number>>(REFERENCE_EUR_RATES);
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,7 +71,13 @@ export function MembershipPage() {
       document.body.removeChild(textarea);
     }
     setCopiedEmail(true);
-    setTimeout(() => setCopiedEmail(false), 2200);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => {
+      setCopiedEmail(false);
+      copiedTimerRef.current = null;
+    }, 2200);
   };
 
   const baseFormatted = formatCurrencyAmount(
@@ -107,11 +122,11 @@ export function MembershipPage() {
       />
 
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-10">
-        {/* Featured Premium Member Package Catalog Card */}
+        {/* Featured Premium Member Package Catalogue Card */}
         <section className="space-y-5">
           <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-white/10 pb-2.5">
             <h2 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA]">
-              Membership Catalog
+              Membership Catalogue
             </h2>
             <span className="text-xs text-[#9AA3B2]">
               Official VIP tier · Prices shown from €3.00 EUR

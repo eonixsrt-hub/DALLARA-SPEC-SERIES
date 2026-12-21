@@ -72,6 +72,40 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    // Validation blueprint: BugReport (no PII/email; signed-in create, owner/editor triage)
+    function isValidBugReport(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'category', 'severity',
+          'pageArea', 'appVersion', 'reporterName', 'reporterId',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'severity',
+          'pageArea', 'appVersion', 'reporterName', 'reporterId',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() >= 2 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+        data.category in [
+          'UI / Layout',
+          'Standings / Results',
+          'Fantasy',
+          'Settings / Language',
+          'Account / Sign In',
+          'Performance / Offline',
+          'Other'
+        ] &&
+        data.severity in ['low', 'medium', 'high'] &&
+        data.pageArea is string && data.pageArea.size() >= 1 && data.pageArea.size() <= 60 &&
+        data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 24 &&
+        data.reporterName is string && data.reporterName.size() >= 2 && data.reporterName.size() <= 40 &&
+        data.reporterId is string && data.reporterId.size() >= 6 && data.reporterId.size() <= 128 &&
+        data.status in ['open', 'investigating', 'resolved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Validation blueprint: RaceResult
     function isValidRaceResult(data) {
       return data.keys().hasAll([
@@ -247,6 +281,25 @@ service cloud.firestore {
           'captainDriverId', 'publicLeaderboard', 'updatedAt'
         ]);
       allow delete: if isValidId(ownerId) && (isOwner(ownerId) || isAdmin());
+    }
+
+    // Bug reports: verified users create/read their own; owner & editors triage all
+    match /bugReports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isVerified() && resource != null && resource.data.reporterId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && existing().reporterId == request.auth.uid);
+      allow create: if isVerified() && isValidId(reportId) && isValidBugReport(incoming()) &&
+        incoming().id == reportId &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(reportId) && isValidBugReport(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(reportId);
     }
   }
 }

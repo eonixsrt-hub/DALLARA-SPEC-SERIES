@@ -10,7 +10,8 @@ export type PageRoute =
   | 'membership'
   | 'rules'
   | 'fantasy'
-  | 'settings';
+  | 'settings'
+  | 'bugs';
 
 export type TierMode = 'd1' | 'd2';
 
@@ -148,5 +149,34 @@ export interface ConstructorStanding {
   fantasyPoints: number;
 }
 
+export type BugCategory =
+  | 'UI / Layout'
+  | 'Standings / Results'
+  | 'Fantasy'
+  | 'Settings / Language'
+  | 'Account / Sign In'
+  | 'Performance / Offline'
+  | 'Other';
+
+export type BugSeverity = 'low' | 'medium' | 'high';
+
+export type BugStatus = 'open' | 'investigating' | 'resolved';
+
+export interface BugReport {
+  id: string;
+  title: string;
+  description: string;
+  category: BugCategory;
+  severity: BugSeverity;
+  pageArea: string;
+  appVersion: string;
+  reporterName: string;
+  reporterId: string;
+  status: BugStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export const ADMIN_EMAIL = 'eonixsrt@gmail.com';
 export const FANTASY_BUDGET = 100.0; // $100.0M salary cap
+export const APP_VERSION = 'Beta version 1.2';

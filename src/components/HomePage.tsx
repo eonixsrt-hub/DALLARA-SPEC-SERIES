@@ -320,99 +320,121 @@ export function HomePage({
               </button>
             </div>
 
-            {leadStory && (
-              <article
-                onClick={() => onOpenArticle(leadStory)}
-                className="group cursor-pointer f1-panel-bg border border-white/10 rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
-              >
-                <div className="aspect-[16/8] w-full bg-[#0A0B0E] overflow-hidden border-b border-white/10">
-                  <img
-                    src={
-                      failedImages[leadStory.id]
-                        ? LEAGUE_IMAGES[leadStory.imageKey] ||
-                          LEAGUE_IMAGES.paddock_launch
-                        : resolveArticleImage(leadStory)
-                    }
-                    alt={leadStory.title}
-                    onError={() =>
-                      setFailedImages((prev) => ({
-                        ...prev,
-                        [leadStory.id]: true,
-                      }))
-                    }
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
+            {!leadStory ? (
+              <div className="border border-white/10 bg-[#12141A] rounded-md p-10 text-center space-y-3">
+                <p className="font-display-italic text-2xl uppercase text-[#F5F7FA]">
+                  No Articles Published Yet
+                </p>
+                <p className="text-sm text-[#9AA3B2] max-w-md mx-auto">
+                  Official bulletins, race reports, and weekend previews will appear here as soon as Race Direction publishes them.
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('news')}
+                    className="px-4 py-2 border border-white/15 hover:border-[#FF6B00] text-[#F5F7FA] font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm transition-colors cursor-pointer"
+                  >
+                    Open News
+                  </button>
                 </div>
-                <div className="p-6 sm:p-8">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-3">
-                    <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
-                      {leadStory.category}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono-num">
-                      {leadStory.publishedDateLabel}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{leadStory.readMinutes} min read</span>
-                  </div>
-                  <h3 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA] leading-tight group-hover:text-white text-balance">
-                    {leadStory.title}
-                  </h3>
-                  <p className="text-sm sm:text-base text-[#B6BDC9] mt-3 leading-relaxed max-w-2xl">
-                    {leadStory.excerpt}
-                  </p>
-                  <p className="text-xs text-[#9AA3B2] mt-5">
-                    By {leadStory.authorName}
-                  </p>
-                </div>
-              </article>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {secondaryStories.map((story) => (
+              </div>
+            ) : (
+              <>
                 <article
-                  key={story.id}
-                  onClick={() => onOpenArticle(story)}
-                  className="group cursor-pointer flex flex-col border border-white/10 bg-[#12141A] rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
+                  onClick={() => onOpenArticle(leadStory)}
+                  className="group cursor-pointer f1-panel-bg border border-white/10 rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
                 >
-                  <div className="aspect-[16/9] w-full bg-[#0A0B0E] overflow-hidden border-b border-white/10">
+                  <div className="aspect-[16/8] w-full bg-[#0A0B0E] overflow-hidden border-b border-white/10">
                     <img
                       src={
-                        failedImages[story.id]
-                          ? LEAGUE_IMAGES[story.imageKey] ||
+                        failedImages[leadStory.id]
+                          ? LEAGUE_IMAGES[leadStory.imageKey] ||
                             LEAGUE_IMAGES.paddock_launch
-                          : resolveArticleImage(story)
+                          : resolveArticleImage(leadStory)
                       }
-                      alt={story.title}
+                      alt={leadStory.title}
                       onError={() =>
                         setFailedImages((prev) => ({
                           ...prev,
-                          [story.id]: true,
+                          [leadStory.id]: true,
                         }))
                       }
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                     />
                   </div>
-                  <div className="p-4 flex flex-col flex-1">
-                    <p className="text-xs text-[#9AA3B2] mb-2">
+                  <div className="p-6 sm:p-8">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-3">
                       <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
-                        {story.category}
-                      </span>{' '}
-                      ·{' '}
-                      <span className="font-mono-num">
-                        {story.publishedDateLabel}
+                        {leadStory.category}
                       </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-num">
+                        {leadStory.publishedDateLabel}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{leadStory.readMinutes} min read</span>
+                    </div>
+                    <h3 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA] leading-tight group-hover:text-white text-balance">
+                      {leadStory.title}
+                    </h3>
+                    <p className="text-sm sm:text-base text-[#B6BDC9] mt-3 leading-relaxed max-w-2xl">
+                      {leadStory.excerpt}
                     </p>
-                    <h4 className="font-display-italic text-xl uppercase text-[#F5F7FA] leading-snug group-hover:text-white line-clamp-3 flex-1">
-                      {story.title}
-                    </h4>
-                    <p className="text-xs text-[#6B7485] mt-4 pt-3 border-t border-white/8">
-                      {story.readMinutes} min read
+                    <p className="text-xs text-[#9AA3B2] mt-5">
+                      By {leadStory.authorName}
                     </p>
                   </div>
                 </article>
-              ))}
-            </div>
+
+                {secondaryStories.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {secondaryStories.map((story) => (
+                      <article
+                        key={story.id}
+                        onClick={() => onOpenArticle(story)}
+                        className="group cursor-pointer flex flex-col border border-white/10 bg-[#12141A] rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
+                      >
+                        <div className="aspect-[16/9] w-full bg-[#0A0B0E] overflow-hidden border-b border-white/10">
+                          <img
+                            src={
+                              failedImages[story.id]
+                                ? LEAGUE_IMAGES[story.imageKey] ||
+                                  LEAGUE_IMAGES.paddock_launch
+                                : resolveArticleImage(story)
+                            }
+                            alt={story.title}
+                            onError={() =>
+                              setFailedImages((prev) => ({
+                                ...prev,
+                                [story.id]: true,
+                              }))
+                            }
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        </div>
+                        <div className="p-4 flex flex-col flex-1">
+                          <p className="text-xs text-[#9AA3B2] mb-2">
+                            <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
+                              {story.category}
+                            </span>{' '}
+                            ·{' '}
+                            <span className="font-mono-num">
+                              {story.publishedDateLabel}
+                            </span>
+                          </p>
+                          <h4 className="font-display-italic text-xl uppercase text-[#F5F7FA] leading-snug group-hover:text-white line-clamp-3 flex-1">
+                            {story.title}
+                          </h4>
+                          <p className="text-xs text-[#6B7485] mt-4 pt-3 border-t border-white/8">
+                            {story.readMinutes} min read
+                          </p>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           {/* Standings Column */}

@@ -77,10 +77,16 @@ export function NewsPage({
         {filtered.length === 0 ? (
           <div className="border border-white/10 bg-[#12141A] rounded-md p-12 text-center">
             <p className="font-display-italic text-2xl uppercase text-[#F5F7FA] mb-2">
-              No Stories In This Category
+              {articles.length === 0
+                ? 'No Articles Published Yet'
+                : 'No Stories In This Category'}
             </p>
             <p className="text-sm text-[#9AA3B2]">
-              Select All to browse the latest Dallara Spec Series dispatches.
+              {articles.length === 0
+                ? isAdmin
+                  ? 'Click Publish Article above to post your first official bulletin.'
+                  : 'Official bulletins, race reports, and updates will appear here soon.'
+                : 'Select All to browse the latest Dallara Spec Series dispatches.'}
             </p>
           </div>
         ) : (

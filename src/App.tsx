@@ -17,6 +17,7 @@ import {
   ArticleComposerModal,
   ArticleReaderModal,
 } from './components/ArticleModals';
+import { BugReportPage } from './components/BugReportPage';
 import { CalendarPage } from './components/CalendarPage';
 import { D2Page } from './components/D2Page';
 import { EditorEntry, EditorsModal } from './components/EditorsModal';
@@ -49,6 +50,11 @@ import {
 import { computeStandings } from './lib/scoring';
 import {
   ADMIN_EMAIL,
+  APP_VERSION,
+  BugCategory,
+  BugReport,
+  BugSeverity,
+  BugStatus,
   FantasyTeam,
   ImageKey,
   NewsArticle,
@@ -74,6 +80,8 @@ function AppInner() {
   const [d2RaceResults, setD2RaceResults] = useState<RaceResult[]>([]);
   const [d2Leaderboard, setD2Leaderboard] = useState<FantasyTeam[]>([]);
   const [d2MySquad, setD2MySquad] = useState<FantasyTeam | null>(null);
+  const [bugReports, setBugReports] = useState<BugReport[]>([]);
+  const [bugReportsLoading, setBugReportsLoading] = useState(false);
 
   const { followedIds, isFollowing, toggleFollow } = useFollowedDrivers();
   const {
@@ -131,6 +139,42 @@ function AppInner() {
       cancelled = true;
     };
   }, [authReady, user]);
+
+  // Lazy-load Bug Reports only when the visitor opens the Bug Report Centre
+  const loadBugReports = useCallback(async () => {
+    if (!authReady || !user?.emailVerified) {
+      setBugReports([]);
+      return;
+    }
+    setBugReportsLoading(true);
+    try {
+      const q = isAdmin
+        ? query(collection(db, 'bugReports'), limit(50))
+        : query(
+            collection(db, 'bugReports'),
+            where('reporterId', '==', user.uid),
+            limit(50)
+          );
+      const snap = await getDocs(q);
+      const items: BugReport[] = [];
+      snap.forEach((docSnap) => {
+        items.push(docSnap.data() as BugReport);
+      });
+      setBugReports(items);
+    } catch (error) {
+      console.warn('Could not load bugReports:', error);
+      setBugReports([]);
+    } finally {
+      setBugReportsLoading(false);
+    }
+  }, [authReady, user, isAdmin]);
+
+  useEffect(() => {
+    if (activePage !== 'bugs') return;
+    loadBugReports().catch(() => {
+      // Handled gracefully inside loadBugReports
+    });
+  }, [activePage, loadBugReports]);
 
   // Startup connectivity check + auth listener
   useEffect(() => {
@@ -466,6 +510,77 @@ function AppInner() {
     }
   };
 
+  const handleSubmitBugReport = async (data: {
+    title: string;
+    description: string;
+    category: BugCategory;
+    severity: BugSeverity;
+    pageArea: string;
+    reporterName: string;
+  }) => {
+    if (!user?.emailVerified) {
+      throw new Error('Verified sign-in required to submit a bug report.');
+    }
+    const id = `bug_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const path = `bugReports/${id}`;
+    const docPayload = {
+      id,
+      title: data.title,
+      description: data.description,
+      category: data.category,
+      severity: data.severity,
+      pageArea: data.pageArea,
+      appVersion: APP_VERSION,
+      reporterName: data.reporterName,
+      reporterId: user.uid,
+      status: 'open' as BugStatus,
+    };
+    try {
+      await setDoc(doc(db, 'bugReports', id), {
+        ...docPayload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setBugReports((prev) => [
+        { ...docPayload, createdAt: Date.now(), updatedAt: Date.now() },
+        ...prev,
+      ]);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  };
+
+  const handleUpdateBugStatus = async (reportId: string, status: BugStatus) => {
+    if (!user || !isAdmin) return;
+    const path = `bugReports/${reportId}`;
+    try {
+      await updateDoc(doc(db, 'bugReports', reportId), {
+        status,
+        updatedAt: serverTimestamp(),
+      });
+      setBugReports((prev) =>
+        prev.map((item) =>
+          item.id === reportId
+            ? { ...item, status, updatedAt: Date.now() }
+            : item
+        )
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  };
+
+  const handleDeleteBugReport = async (reportId: string) => {
+    if (!user || !isAdmin) return;
+    const path = `bugReports/${reportId}`;
+    try {
+      await deleteDoc(doc(db, 'bugReports', reportId));
+      setBugReports((prev) => prev.filter((item) => item.id !== reportId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  };
+
   const handleSaveD2Squad = async (data: {
     managerName: string;
     teamName: string;
@@ -744,7 +859,8 @@ function AppInner() {
             activePage !== 'store' &&
             activePage !== 'sponsors' &&
             activePage !== 'membership' &&
-            activePage !== 'settings'
+            activePage !== 'settings' &&
+            activePage !== 'bugs'
           ) {
             setActivePage('home');
           }
@@ -767,7 +883,8 @@ function AppInner() {
         activePage !== 'store' &&
         activePage !== 'sponsors' &&
         activePage !== 'membership' &&
-        activePage !== 'settings' ? (
+        activePage !== 'settings' &&
+        activePage !== 'bugs' ? (
           <D2Page
             user={user}
             isAdmin={isAdmin}
@@ -791,7 +908,8 @@ function AppInner() {
                 page !== 'store' &&
                 page !== 'sponsors' &&
                 page !== 'membership' &&
-                page !== 'settings'
+                page !== 'settings' &&
+                page !== 'bugs'
               ) {
                 setTier('d1');
               }
@@ -864,6 +982,28 @@ function AppInner() {
                 onUpdateNotificationPref={updateNotificationPref}
                 onResetSettings={resetSettings}
                 onSignIn={handleSignIn}
+                onOpenBugCentre={() => {
+                  setActivePage('bugs');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            )}
+
+            {activePage === 'bugs' && (
+              <BugReportPage
+                user={user}
+                isAdmin={isAdmin}
+                defaultReporterName={
+                  settings.username.trim() ||
+                  user?.displayName?.slice(0, 40) ||
+                  ''
+                }
+                reports={bugReports}
+                loading={bugReportsLoading}
+                onSignIn={handleSignIn}
+                onSubmitReport={handleSubmitBugReport}
+                onUpdateStatus={handleUpdateBugStatus}
+                onDeleteReport={handleDeleteBugReport}
               />
             )}
 
@@ -883,7 +1023,23 @@ function AppInner() {
         )}
       </main>
 
-      <Footer onNavigate={setActivePage} language={settings.language} />
+      <Footer
+        onNavigate={(page) => {
+          if (
+            tier === 'd2' &&
+            page !== 'rules' &&
+            page !== 'store' &&
+            page !== 'sponsors' &&
+            page !== 'membership' &&
+            page !== 'settings' &&
+            page !== 'bugs'
+          ) {
+            setTier('d1');
+          }
+          setActivePage(page);
+        }}
+        language={settings.language}
+      />
 
       <RaceDetailModal
         round={selectedRound}

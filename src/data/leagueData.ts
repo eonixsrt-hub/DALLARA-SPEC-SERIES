@@ -546,69 +546,8 @@ export const CALENDAR: RaceRound[] = [
   },
 ];
 
-// Default editorial bulletins shown alongside any Firestore-published league articles
-export const DEFAULT_NEWS: NewsArticle[] = [
-  {
-    id: 'fuji-sprint-weekend-preview',
-    title: 'Fuji International braces for Season 1’s first Sprint Weekend',
-    excerpt:
-      'Two days of high-speed SF23 action under Mount Fuji: a 16-lap Sprint on 19 December sets the tone before Sunday’s full-distance feature race.',
-    body: `Round 3 marks a pivotal shift in the Dallara Spec Series Season 1 calendar. Fuji International Speedway hosts the championship’s first Sprint Weekend format, packing extra championship and Fantasy points into 48 hours.\n\nSaturday’s 16-lap Sprint (19/12/26) puts every team’s Overtake System (OTS) management under immediate pressure down the 1.475 km main straight. With heavy slipstream effects into Turn 1 and long-duration cornering loads through Sector 3, setup compromise between straight-line efficiency and rear-end stability will decide track position.\n\nSunday’s 34-lap Feature Race (20/12/26) resets the strategic canvas with mandatory tyre discipline and prime undercut opportunities. Expect close drafting packs across Team CZK, EÔNIX, Volante, MGR Simsports, DPR Racing, and FTR Team.`,
-    category: 'Weekend Preview',
-    authorName: 'Race Direction',
-    imageKey: 'hero_fuji',
-    status: 'published',
-    featured: true,
-    readMinutes: 3,
-    publishedDateLabel: '19/12/26',
-    authorId: 'system',
-  },
-  {
-    id: 'season-1-grid-lineup',
-    title: 'Six constructors lock in Dallara SF23 rosters for Season 1',
-    excerpt:
-      'TEAM CZK, EÔNIX, VOLANTE, MGR SIMSPORTS, DPR RACING, and FTR TEAM confirm 17 drivers across main and reserve seats.',
-    body: `The inaugural Dallara Spec Series grid brings together six distinct liveries and 17 competitive GT7 Super Formula drivers chasing the Season 1 crown.\n\nTEAM CZK enters in crisp white and red with DAILYGT7 and CAMERON HILL supported by reserve SHONZI. EÔNIX fields SIMBAMPE and ALEX in red, white, and black, with YUX on standby.\n\nVOLANTE turns heads in bubblegum candyfloss blue and candyfloss pink with FIERCE, MONKE, and reserve KUZEY. MGR SIMSPORTS runs a navy-and-black lineup of KING, NAPPINI, and KENJA. DPR RACING brings orange-and-black aggression via SEEMLOL and SKAIJO, while FTR TEAM completes the paddock in green and white with ARNO, JACOB, and reserve LUKA URCALECY.`,
-    category: 'Team News',
-    authorName: 'Paddock Desk',
-    imageKey: 'paddock_launch',
-    status: 'published',
-    featured: false,
-    readMinutes: 4,
-    publishedDateLabel: '01/12/26',
-    authorId: 'system',
-  },
-  {
-    id: 'suzuka-round-2-debrief',
-    title: 'Suzuka S-Curves underline the fine margins of the SF23 aero package',
-    excerpt:
-      'High-speed dirty air and late-braking confidence into Casio Triangle defined Round 2 as the championship heads north to Fuji.',
-    body: `Following the Montreal opener at Circuit Gilles Villeneuve, Round 2 at Suzuka tested every driver’s commitment through the opening Esses and Degner curves.\n\nIn the Gran Turismo 7 Dallara SF23, aero balance through rapid direction changes rewards smooth throttle modulation and precise kerb discipline. Drivers who protected their front-left rubber early gained decisive pace over the final third of the stint.\n\nFull Round 1 and Round 2 classifications are live in the Calendar panel, alongside the updated Championship tables and Fantasy League scores.`,
-    category: 'Race Report',
-    authorName: 'Paddock Desk',
-    imageKey: 'suzuka_action',
-    status: 'published',
-    featured: false,
-    readMinutes: 3,
-    publishedDateLabel: '14/12/26',
-    authorId: 'system',
-  },
-  {
-    id: 'sf23-spec-regulations-notes',
-    title: 'Inside the SF23 spec chassis: tyres, OTS timing, and Fantasy scoring',
-    excerpt:
-      'Everything teams and Fantasy managers need to know about the identical Dallara SF23 platform and how points carry through Yas Marina.',
-    body: `Because every constructor competes in identical Dallara SF23 machinery, setup refinement, OTS deployment, and pit-wall timing separate podium contenders from the midfield.\n\nFeature races award 30–24–18–14–11–9–6–3–1 across P1–P9 (P10–P14 score 0). Sprint races award 10–8–6–4–3–2–1 across P1–P7 (P8–P14 score 0). Qualifying on Pole Position earns +1 additional championship point.\n\nIn Dallara Spec Series Fantasy, managers work inside a $100.0M budget to select 3 drivers and 1 constructor. Designating one driver as your 2× Captain doubles their weekend haul—making high-consistency picks and Sprint Weekend timing critical over all 12 rounds.`,
-    category: 'Technical',
-    authorName: 'Race Direction',
-    imageKey: 'garage_detail',
-    status: 'published',
-    featured: false,
-    readMinutes: 3,
-    publishedDateLabel: '04/12/26',
-    authorId: 'system',
-  },
-];
+// Default editorial bulletins cleared; editors publish live articles directly to Firestore
+export const DEFAULT_NEWS: NewsArticle[] = [];
 
 export const DEFAULT_RESULTS: RaceResult[] = [
   {

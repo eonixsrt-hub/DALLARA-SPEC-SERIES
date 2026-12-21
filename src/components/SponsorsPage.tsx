@@ -1,5 +1,5 @@
 import { Check, Copy, Handshake, Mail, ShieldCheck, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CURRENT_PARTNERS,
   SPONSOR_CATEGORIES,
@@ -14,6 +14,15 @@ export function SponsorsPage() {
   const [category, setCategory] = useState<SponsorCategory>('all');
   const [selectedTier, setSelectedTier] = useState<SponsorTier | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!selectedTier) return;
@@ -41,7 +50,13 @@ export function SponsorsPage() {
       document.body.removeChild(textarea);
     }
     setCopiedEmail(true);
-    setTimeout(() => setCopiedEmail(false), 2200);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => {
+      setCopiedEmail(false);
+      copiedTimerRef.current = null;
+    }, 2200);
   };
 
   const buildMailtoHref = (tier: SponsorTier) => {
@@ -81,11 +96,11 @@ export function SponsorsPage() {
       />
 
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-12">
-        {/* Sponsorship Catalog */}
+        {/* Sponsorship Catalogue */}
         <section className="space-y-5">
           <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-white/10 pb-2.5">
             <h2 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA]">
-              Sponsorship Catalog
+              Sponsorship Catalogue
             </h2>
             <span className="text-xs text-[#9AA3B2]">
               Enquire for availability, pricing, and Season 1 terms

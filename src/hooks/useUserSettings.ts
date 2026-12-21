@@ -230,7 +230,8 @@ function fillIconBackground(
 export async function renderCustomIconDataUrl(
   style: IconBgStyle,
   size = 512,
-  rounded = false
+  rounded = false,
+  emblemScale = 0.66
 ): Promise<string> {
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -289,10 +290,13 @@ export async function renderCustomIconDataUrl(
       }
       octx.putImageData(imageData, 0, 0);
 
-      const scale = Math.min((size * 0.66) / off.width, (size * 0.66) / off.height);
+      const scale = Math.min(
+        (size * emblemScale) / off.width,
+        (size * emblemScale) / off.height
+      );
       const drawW = off.width * scale;
       const drawH = off.height * scale;
-      const yOffset = style === 'blm' ? -size * 0.06 : 0;
+      const yOffset = style === 'blm' ? -size * (emblemScale * 0.09) : 0;
       ctx.drawImage(
         off,
         (size - drawW) / 2,
@@ -385,26 +389,131 @@ export function useUserSettings() {
     }
   }, [settings.theme, settings.textSize, settings.language, settings.languageLocale]);
 
-  // Dynamically update browser tab favicon when app icon style changes
+  // Dynamically update browser favicon, Apple Touch Icon, and PWA manifest when icon style changes
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const dataUrl = await renderCustomIconDataUrl(settings.iconBg, 64, true);
-      if (cancelled || !dataUrl) return;
-      let link = document.querySelector<HTMLLinkElement>('link[data-dss-dynamic-icon]');
-      if (!link) {
-        link = document.createElement('link');
-        link.rel = 'icon';
-        link.type = 'image/png';
-        link.setAttribute('data-dss-dynamic-icon', 'true');
-        document.head.appendChild(link);
+    let blobUrlToRevoke: string | null = null;
+
+    const restoreDefaultManifest = () => {
+      const manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+      if (!manifestLink) return;
+      const originalHref = manifestLink.getAttribute('data-dss-original-href');
+      if (originalHref) {
+        manifestLink.href = originalHref;
       }
-      link.href = dataUrl;
+    };
+
+    (async () => {
+      const [faviconUrl, appleIconUrl, pwa192Url, pwa512Url, pwaMaskableUrl] =
+        await Promise.all([
+          renderCustomIconDataUrl(settings.iconBg, 64, true, 0.68),
+          renderCustomIconDataUrl(settings.iconBg, 180, false, 0.66),
+          settings.iconBg === 'black'
+            ? Promise.resolve('')
+            : renderCustomIconDataUrl(settings.iconBg, 192, false, 0.66),
+          settings.iconBg === 'black'
+            ? Promise.resolve('')
+            : renderCustomIconDataUrl(settings.iconBg, 512, false, 0.66),
+          settings.iconBg === 'black'
+            ? Promise.resolve('')
+            : renderCustomIconDataUrl(settings.iconBg, 512, false, 0.52),
+        ]);
+
+      if (cancelled) return;
+
+      // 1. Browser tab favicon
+      if (faviconUrl) {
+        let iconLink = document.querySelector<HTMLLinkElement>('link[data-dss-dynamic-icon]');
+        if (!iconLink) {
+          iconLink = document.createElement('link');
+          iconLink.rel = 'icon';
+          iconLink.type = 'image/png';
+          iconLink.setAttribute('data-dss-dynamic-icon', 'true');
+          document.head.appendChild(iconLink);
+        }
+        iconLink.href = faviconUrl;
+      }
+
+      // 2. iOS Safari Home Screen icon (apple-touch-icon)
+      const appleLink = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+      if (appleLink) {
+        if (!appleLink.getAttribute('data-dss-original-href')) {
+          appleLink.setAttribute(
+            'data-dss-original-href',
+            appleLink.getAttribute('href') || '/apple-touch-icon.png'
+          );
+        }
+        appleLink.href =
+          settings.iconBg === 'black'
+            ? appleLink.getAttribute('data-dss-original-href') || '/apple-touch-icon.png'
+            : appleIconUrl || '/apple-touch-icon.png';
+      }
+
+      // 3. Dynamic Web App Manifest for Chromium / Android PWA install time
+      const manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+      if (manifestLink) {
+        if (!manifestLink.getAttribute('data-dss-original-href')) {
+          manifestLink.setAttribute(
+            'data-dss-original-href',
+            manifestLink.getAttribute('href') || '/manifest.webmanifest'
+          );
+        }
+
+        if (settings.iconBg === 'black' || !pwa192Url || !pwa512Url || !pwaMaskableUrl) {
+          restoreDefaultManifest();
+        } else {
+          const origin = window.location.origin;
+          const themeColor = settings.theme === 'light' ? '#F4F5F7' : '#0A0B0E';
+          const bgColor = settings.iconBg === 'orange' ? '#FF6B00' : '#0A0B0E';
+          const dynamicManifest = {
+            id: `${origin}/`,
+            name: 'Dallara Spec Series',
+            short_name: 'DSS Racing',
+            description:
+              'Official hub for the GT7 Super Formula SF23 Dallara Spec Series: DSS1 & DSS2 calendars, standings, fantasy leagues, sponsorship catalogue, and rules.',
+            theme_color: themeColor,
+            background_color: bgColor,
+            display: 'standalone',
+            start_url: `${origin}/`,
+            scope: `${origin}/`,
+            icons: [
+              {
+                src: pwa192Url,
+                sizes: '192x192',
+                type: 'image/png',
+                purpose: 'any',
+              },
+              {
+                src: pwa512Url,
+                sizes: '512x512',
+                type: 'image/png',
+                purpose: 'any',
+              },
+              {
+                src: pwaMaskableUrl,
+                sizes: '512x512',
+                type: 'image/png',
+                purpose: 'maskable',
+              },
+            ],
+          };
+
+          const blob = new Blob([JSON.stringify(dynamicManifest)], {
+            type: 'application/manifest+json',
+          });
+          blobUrlToRevoke = URL.createObjectURL(blob);
+          manifestLink.href = blobUrlToRevoke;
+        }
+      }
     })();
+
     return () => {
       cancelled = true;
+      if (blobUrlToRevoke) {
+        URL.revokeObjectURL(blobUrlToRevoke);
+      }
     };
-  }, [settings.iconBg]);
+  }, [settings.iconBg, settings.theme]);
 
   return {
     settings,

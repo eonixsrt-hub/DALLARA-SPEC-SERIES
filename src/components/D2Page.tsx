@@ -1,6 +1,6 @@
 import { User } from 'firebase/auth';
 import { ArrowLeft, BookOpen, CalendarPlus, Check, Copy, Download, Star, Trophy } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   D2_CALENDAR,
   D2_DRIVERS,
@@ -119,6 +119,15 @@ export function D2Page({
   const [standingsView, setStandingsView] = useState<'drivers' | 'constructors'>('drivers');
   const [copiedFeed, setCopiedFeed] = useState(false);
   const [selectedRound, setSelectedRound] = useState<D2Round | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const d2Standings = useMemo(() => computeD2Standings(d2Results), [d2Results]);
   const d2ResultsByRound = useMemo(() => {
@@ -138,10 +147,19 @@ export function D2Page({
 
   const handleCopyFeedUrl = async () => {
     const url = getCalendarFeedUrl(D2_CALENDAR_FEED_PATH);
+    const scheduleReset = () => {
+      setCopiedFeed(true);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopiedFeed(false);
+        copiedTimerRef.current = null;
+      }, 2500);
+    };
     try {
       await navigator.clipboard.writeText(url);
-      setCopiedFeed(true);
-      setTimeout(() => setCopiedFeed(false), 2500);
+      scheduleReset();
     } catch {
       const textarea = document.createElement('textarea');
       textarea.value = url;
@@ -149,8 +167,7 @@ export function D2Page({
       textarea.select();
       document.execCommand('copy');
       document.body.removeChild(textarea);
-      setCopiedFeed(true);
-      setTimeout(() => setCopiedFeed(false), 2500);
+      scheduleReset();
     }
   };
 

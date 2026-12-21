@@ -24,7 +24,7 @@ export default defineConfig(() => {
           name: 'Dallara Spec Series',
           short_name: 'DSS Racing',
           description:
-            'Official hub for the GT7 Super Formula SF23 Dallara Spec Series: DSS1 & DSS2 calendars, standings, fantasy leagues, sponsorship catalog, and rules.',
+            'Official hub for the GT7 Super Formula SF23 Dallara Spec Series: DSS1 & DSS2 calendars, standings, fantasy leagues, sponsorship catalogue, and rules.',
           theme_color: '#0A0B0E',
           background_color: '#0A0B0E',
           display: 'standalone',

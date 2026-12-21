@@ -99,7 +99,7 @@ export function EditorsModal({
                 Editor Permissions
               </h2>
               <p className="text-xs text-[#9AA3B2] mt-1">
-                Editors can publish news articles and record race results.
+                Editors can publish news articles, record race results, and manage bug reports.
               </p>
             </div>
           </div>

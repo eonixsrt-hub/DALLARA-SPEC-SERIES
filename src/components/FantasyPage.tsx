@@ -1,12 +1,13 @@
 import { User } from 'firebase/auth';
 import {
   Check,
+  ChevronDown,
   Crown,
   Plus,
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   DRIVERS,
   getDriverById,
@@ -54,6 +55,7 @@ export function FantasyPage({
 }: FantasyPageProps) {
   const [tab, setTab] = useState<FantasyTab>('builder');
   const [teamFilter, setTeamFilter] = useState<string>('all');
+  const [expandedOwnerId, setExpandedOwnerId] = useState<string | null>(null);
 
   const [teamName, setTeamName] = useState(mySquad?.teamName || '');
   const [managerName, setManagerName] = useState(
@@ -734,15 +736,16 @@ export function FantasyPage({
                 </button>
               </div>
             ) : (
-              <table className="w-full text-sm text-left min-w-[680px]">
+              <table className="w-full text-sm text-left min-w-[700px]">
                 <thead className="border-b border-white/10 text-xs text-[#9AA3B2]">
                   <tr>
-                    <th className="py-3.5 px-5 font-medium w-16">Rank</th>
+                    <th className="py-3.5 px-5 font-medium w-14">Rank</th>
                     <th className="py-3.5 px-4 font-medium">Squad</th>
                     <th className="py-3.5 px-4 font-medium">Manager</th>
                     <th className="py-3.5 px-4 font-medium">Constructor</th>
                     <th className="py-3.5 px-4 font-medium">2× Captain</th>
-                    <th className="py-3.5 px-5 font-medium text-right">Pts</th>
+                    <th className="py-3.5 px-4 font-medium text-right">Pts</th>
+                    <th className="py-3.5 px-5 font-medium text-right w-28">Lineup</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/8">
@@ -750,31 +753,199 @@ export function FantasyPage({
                     const ctor = getTeamById(entry.constructorId);
                     const cap = getDriverById(entry.captainDriverId);
                     const isMine = user?.uid === entry.ownerId;
+                    const isExpanded = expandedOwnerId === entry.ownerId;
+                    const squadCost = Number(
+                      (
+                        entry.driverIds.reduce(
+                          (sum, dId) => sum + (getDriverById(dId)?.fantasyPrice ?? 0),
+                          0
+                        ) + (ctor?.fantasyPrice ?? 0)
+                      ).toFixed(1)
+                    );
+                    const budgetLeft = Number((FANTASY_BUDGET - squadCost).toFixed(1));
+                    const ctorPts = constructorFantasyPointsMap[entry.constructorId] ?? 0;
+
                     return (
-                      <tr
-                        key={entry.ownerId}
-                        className={isMine ? 'bg-[#FF6B00]/8' : 'hover:bg-white/[0.02]'}
-                      >
-                        <td className="py-3.5 px-5 font-mono-num text-[#9AA3B2]">
-                          {idx + 1}
-                        </td>
-                        <td className="py-3.5 px-4 font-semibold text-[#F5F7FA]">
-                          {entry.teamName}
-                          {isMine ? ' (You)' : ''}
-                        </td>
-                        <td className="py-3.5 px-4 text-[#C7CEDB]">
-                          {entry.managerName}
-                        </td>
-                        <td className="py-3.5 px-4 text-[#C7CEDB]">
-                          {ctor?.name || entry.constructorId}
-                        </td>
-                        <td className="py-3.5 px-4 text-[#C7CEDB]">
-                          {cap?.name || entry.captainDriverId}
-                        </td>
-                        <td className="py-3.5 px-5 text-right font-mono-num font-semibold text-[#F5F7FA]">
-                          {score}
-                        </td>
-                      </tr>
+                      <Fragment key={entry.ownerId}>
+                        <tr
+                          onClick={() =>
+                            setExpandedOwnerId((prev) =>
+                              prev === entry.ownerId ? null : entry.ownerId
+                            )
+                          }
+                          aria-expanded={isExpanded}
+                          className={`cursor-pointer transition-colors ${
+                            isExpanded
+                              ? 'bg-[#FF6B00]/10'
+                              : isMine
+                                ? 'bg-[#FF6B00]/8 hover:bg-[#FF6B00]/12'
+                                : 'hover:bg-white/[0.03]'
+                          }`}
+                        >
+                          <td className="py-3.5 px-5 font-mono-num text-[#9AA3B2]">
+                            {idx + 1}
+                          </td>
+                          <td className="py-3.5 px-4 font-semibold text-[#F5F7FA]">
+                            {entry.teamName}
+                            {isMine ? ' (You)' : ''}
+                          </td>
+                          <td className="py-3.5 px-4 text-[#C7CEDB]">
+                            {entry.managerName}
+                          </td>
+                          <td className="py-3.5 px-4 text-[#C7CEDB]">
+                            {ctor?.name || entry.constructorId}
+                          </td>
+                          <td className="py-3.5 px-4 text-[#C7CEDB]">
+                            {cap?.name || entry.captainDriverId}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono-num font-semibold text-[#F5F7FA]">
+                            {score}
+                          </td>
+                          <td className="py-3.5 px-5 text-right">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setExpandedOwnerId((prev) =>
+                                  prev === entry.ownerId ? null : entry.ownerId
+                                );
+                              }}
+                              aria-label={
+                                isExpanded
+                                  ? `Hide ${entry.teamName} lineup`
+                                  : `View ${entry.teamName} lineup`
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border border-white/15 bg-[#0B0D11] text-[11px] font-semibold text-[#D1D7E0] hover:border-[#FF6B00] hover:text-[#FF6B00] transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              {isExpanded ? 'Hide' : 'View'}
+                              <ChevronDown
+                                className={`w-3.5 h-3.5 transition-transform ${
+                                  isExpanded ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr className="bg-[#0B0D11]/90">
+                            <td colSpan={7} className="p-4 sm:p-5">
+                              <div className="space-y-4">
+                                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                                  <div>
+                                    <p className="font-display italic font-bold text-lg uppercase text-[#F5F7FA] leading-none">
+                                      {entry.teamName} — Lineup Breakdown
+                                    </p>
+                                    <p className="text-xs text-[#9AA3B2] mt-1">
+                                      Managed by {entry.managerName} · Budget spent{' '}
+                                      <span className="font-mono-num text-[#F5F7FA]">
+                                        ${squadCost.toFixed(1)}M / ${FANTASY_BUDGET.toFixed(1)}M
+                                      </span>{' '}
+                                      (<span className="font-mono-num">${budgetLeft.toFixed(1)}M</span> left)
+                                    </p>
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="text-[11px] uppercase tracking-[0.08em] text-[#9AA3B2]">
+                                      Total Squad Score
+                                    </p>
+                                    <p className="font-display italic font-bold text-2xl text-[#FF6B00] font-mono-num leading-none mt-0.5">
+                                      {score} pts
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                                  {entry.driverIds.map((dId) => {
+                                    const drv = getDriverById(dId);
+                                    const drvTeam = drv ? getTeamById(drv.teamId) : undefined;
+                                    const isCaptain = dId === entry.captainDriverId;
+                                    const basePts = driverFantasyPointsMap[dId] ?? 0;
+                                    const earnedPts = isCaptain ? basePts * 2 : basePts;
+
+                                    return (
+                                      <div
+                                        key={dId}
+                                        className={`p-3.5 rounded-md border flex flex-col justify-between gap-3 ${
+                                          isCaptain
+                                            ? 'border-[#FF6B00]/60 bg-[#FF6B00]/8'
+                                            : 'border-white/10 bg-[#13161D]'
+                                        }`}
+                                      >
+                                        <div className="flex items-start justify-between gap-2">
+                                          <div className="flex items-center gap-2.5 min-w-0">
+                                            <span
+                                              className="w-1.5 h-8 rounded-xs shrink-0"
+                                              style={{
+                                                backgroundColor:
+                                                  drvTeam?.primaryColor || '#FF6B00',
+                                              }}
+                                              aria-hidden="true"
+                                            />
+                                            <div className="min-w-0">
+                                              <p className="text-sm font-semibold text-[#F5F7FA] truncate">
+                                                {drv?.name || dId}
+                                              </p>
+                                              <p className="text-[11px] text-[#9AA3B2] truncate">
+                                                {drvTeam?.name || 'DSS1 Team'}
+                                                {drv?.number ? ` · #${drv.number}` : ''}
+                                              </p>
+                                            </div>
+                                          </div>
+                                          {isCaptain && (
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs bg-[#FF6B00] text-white text-[10px] font-bold uppercase shrink-0">
+                                              <Crown className="w-3 h-3" />
+                                              2×
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        <div className="flex items-center justify-between text-xs pt-2 border-t border-white/8">
+                                          <span className="font-mono-num text-[#9AA3B2]">
+                                            ${(drv?.fantasyPrice ?? 0).toFixed(1)}M
+                                          </span>
+                                          <span className="font-mono-num font-semibold text-[#F5F7FA]">
+                                            {earnedPts} pts
+                                            {isCaptain ? (
+                                              <span className="text-[10px] font-normal text-[#9AA3B2] ml-1">
+                                                ({basePts}×2)
+                                              </span>
+                                            ) : null}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+
+                                  <div className="p-3.5 rounded-md border border-white/10 bg-[#13161D] flex flex-col justify-between gap-3">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      {ctor ? (
+                                        <TeamLogo team={ctor} size="sm" />
+                                      ) : (
+                                        <div className="w-8 h-8 rounded-sm bg-[#1A1E27] border border-white/10 shrink-0" />
+                                      )}
+                                      <div className="min-w-0">
+                                        <p className="text-[10px] uppercase tracking-[0.08em] text-[#FF6B00] font-semibold">
+                                          Constructor
+                                        </p>
+                                        <p className="text-sm font-semibold text-[#F5F7FA] truncate">
+                                          {ctor?.name || entry.constructorId}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center justify-between text-xs pt-2 border-t border-white/8">
+                                      <span className="font-mono-num text-[#9AA3B2]">
+                                        ${(ctor?.fantasyPrice ?? 0).toFixed(1)}M
+                                      </span>
+                                      <span className="font-mono-num font-semibold text-[#F5F7FA]">
+                                        {ctorPts} pts
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     );
                   })}
                 </tbody>

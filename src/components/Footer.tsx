@@ -19,6 +19,7 @@ const FOOTER_LINKS: [PageRoute, TranslationKey][] = [
   ['rules', 'nav.rules'],
   ['fantasy', 'nav.fantasy'],
   ['settings', 'nav.settings'],
+  ['bugs', 'nav.bugs'],
 ];
 
 export function Footer({ onNavigate, language = 'en-GB' }: FooterProps) {

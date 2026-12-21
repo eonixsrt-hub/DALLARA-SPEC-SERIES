@@ -153,9 +153,11 @@ html.light .f1-panel-bg {
 /* Surfaces & backgrounds (skipping elements explicitly marked data-keep-dark) */
 html.light [class~="bg-[#0A0B0E]"]:not([data-keep-dark]),
 html.light [class~="bg-[#0A0B0E]/95"]:not([data-keep-dark]),
+html.light [class~="bg-[#0A0B0E]/90"]:not([data-keep-dark]),
 html.light [class~="bg-[#0A0B0E]/85"]:not([data-keep-dark]),
 html.light [class~="bg-[#0A0B0E]/80"]:not([data-keep-dark]),
-html.light [class~="bg-[#0B0D11]"]:not([data-keep-dark]) {
+html.light [class~="bg-[#0B0D11]"]:not([data-keep-dark]),
+html.light [class~="bg-[#0B0D11]/90"]:not([data-keep-dark]) {
   background-color: #F0F2F5;
 }
 
@@ -163,12 +165,21 @@ html.light [class~="bg-[#0E1015]"]:not([data-keep-dark]),
 html.light [class~="bg-[#0E0F14]"]:not([data-keep-dark]),
 html.light [class~="bg-[#111318]"]:not([data-keep-dark]),
 html.light [class~="bg-[#12141A]"]:not([data-keep-dark]),
+html.light [class~="bg-[#13151C]"]:not([data-keep-dark]),
 html.light [class~="bg-[#13161D]"]:not([data-keep-dark]),
 html.light [class~="bg-[#14161D]"]:not([data-keep-dark]),
 html.light [class~="bg-[#161820]"]:not([data-keep-dark]),
 html.light [class~="bg-[#1A1D25]"]:not([data-keep-dark]),
-html.light [class~="bg-[#1A1E27]"]:not([data-keep-dark]) {
+html.light [class~="bg-[#1A1E27]"]:not([data-keep-dark]),
+html.light [class~="bg-[#1D202A]"]:not([data-keep-dark]),
+html.light [class~="bg-[#1E222D]"]:not([data-keep-dark]),
+html.light [class~="hover:bg-[#1D202A]"]:hover:not([data-keep-dark]),
+html.light [class~="hover:bg-[#232936]"]:hover:not([data-keep-dark]) {
   background-color: #FFFFFF;
+}
+
+html.light [class~="bg-[#2A2F3A]"]:not([data-keep-dark]) {
+  background-color: #CBD5E1;
 }
 
 html.light [class~="bg-white/5"]:not([data-keep-dark]) {
@@ -197,6 +208,28 @@ html.light [class~="text-[#9AA3B2]"]:not([data-keep-dark]):not([data-keep-dark] 
 }
 html.light [class~="text-[#6B7485]"]:not([data-keep-dark]):not([data-keep-dark] *) {
   color: #6B7485;
+}
+html.light [class~="text-emerald-300"]:not([data-keep-dark]):not([data-keep-dark] *),
+html.light [class~="text-emerald-400"]:not([data-keep-dark]):not([data-keep-dark] *) {
+  color: #047857;
+}
+html.light [class~="text-orange-200"]:not([data-keep-dark]):not([data-keep-dark] *) {
+  color: #C2410C;
+}
+html.light [class~="text-amber-300"]:not([data-keep-dark]):not([data-keep-dark] *),
+html.light [class~="text-[#F59E0B]"]:not([data-keep-dark]):not([data-keep-dark] *) {
+  color: #B45309;
+}
+html.light [class~="text-[#34A853]"]:not([data-keep-dark]):not([data-keep-dark] *) {
+  color: #15803D;
+}
+
+.dss-version-label {
+  color: rgba(245, 247, 250, 0.42);
+}
+
+html.light .dss-version-label {
+  color: rgba(17, 19, 24, 0.45);
 }
 
 /* Hover text on neutral links/cards stays readable in light mode */
@@ -242,3 +275,181 @@ html.light [data-keep-dark] {
   color: #F5F7FA;
 }
 
+
+/* Real 4x3 Country Flags (offline SVG subset for all WORLD_LOCALES — no neutral/black emoji fallbacks) */
+.dss-flag {
+  display: inline-block;
+  width: 1.5em;
+  aspect-ratio: 4 / 3;
+  background-size: cover;
+  background-position: 50%;
+  background-repeat: no-repeat;
+  vertical-align: middle;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+  flex-shrink: 0;
+}
+html.light .dss-flag {
+  box-shadow: 0 0 0 1px rgba(17, 19, 24, 0.18);
+}
+.dss-flag-ad { background-image: url("flag-icons/flags/4x3/ad.svg"); }
+.dss-flag-ae { background-image: url("flag-icons/flags/4x3/ae.svg"); }
+.dss-flag-af { background-image: url("flag-icons/flags/4x3/af.svg"); }
+.dss-flag-al { background-image: url("flag-icons/flags/4x3/al.svg"); }
+.dss-flag-am { background-image: url("flag-icons/flags/4x3/am.svg"); }
+.dss-flag-ao { background-image: url("flag-icons/flags/4x3/ao.svg"); }
+.dss-flag-ar { background-image: url("flag-icons/flags/4x3/ar.svg"); }
+.dss-flag-at { background-image: url("flag-icons/flags/4x3/at.svg"); }
+.dss-flag-au { background-image: url("flag-icons/flags/4x3/au.svg"); }
+.dss-flag-az { background-image: url("flag-icons/flags/4x3/az.svg"); }
+.dss-flag-ba { background-image: url("flag-icons/flags/4x3/ba.svg"); }
+.dss-flag-bb { background-image: url("flag-icons/flags/4x3/bb.svg"); }
+.dss-flag-bd { background-image: url("flag-icons/flags/4x3/bd.svg"); }
+.dss-flag-be { background-image: url("flag-icons/flags/4x3/be.svg"); }
+.dss-flag-bf { background-image: url("flag-icons/flags/4x3/bf.svg"); }
+.dss-flag-bg { background-image: url("flag-icons/flags/4x3/bg.svg"); }
+.dss-flag-bh { background-image: url("flag-icons/flags/4x3/bh.svg"); }
+.dss-flag-bj { background-image: url("flag-icons/flags/4x3/bj.svg"); }
+.dss-flag-bn { background-image: url("flag-icons/flags/4x3/bn.svg"); }
+.dss-flag-bo { background-image: url("flag-icons/flags/4x3/bo.svg"); }
+.dss-flag-br { background-image: url("flag-icons/flags/4x3/br.svg"); }
+.dss-flag-bs { background-image: url("flag-icons/flags/4x3/bs.svg"); }
+.dss-flag-bt { background-image: url("flag-icons/flags/4x3/bt.svg"); }
+.dss-flag-bw { background-image: url("flag-icons/flags/4x3/bw.svg"); }
+.dss-flag-by { background-image: url("flag-icons/flags/4x3/by.svg"); }
+.dss-flag-bz { background-image: url("flag-icons/flags/4x3/bz.svg"); }
+.dss-flag-ca { background-image: url("flag-icons/flags/4x3/ca.svg"); }
+.dss-flag-cd { background-image: url("flag-icons/flags/4x3/cd.svg"); }
+.dss-flag-ch { background-image: url("flag-icons/flags/4x3/ch.svg"); }
+.dss-flag-ci { background-image: url("flag-icons/flags/4x3/ci.svg"); }
+.dss-flag-cl { background-image: url("flag-icons/flags/4x3/cl.svg"); }
+.dss-flag-cm { background-image: url("flag-icons/flags/4x3/cm.svg"); }
+.dss-flag-cn { background-image: url("flag-icons/flags/4x3/cn.svg"); }
+.dss-flag-co { background-image: url("flag-icons/flags/4x3/co.svg"); }
+.dss-flag-cr { background-image: url("flag-icons/flags/4x3/cr.svg"); }
+.dss-flag-cu { background-image: url("flag-icons/flags/4x3/cu.svg"); }
+.dss-flag-cv { background-image: url("flag-icons/flags/4x3/cv.svg"); }
+.dss-flag-cy { background-image: url("flag-icons/flags/4x3/cy.svg"); }
+.dss-flag-cz { background-image: url("flag-icons/flags/4x3/cz.svg"); }
+.dss-flag-de { background-image: url("flag-icons/flags/4x3/de.svg"); }
+.dss-flag-dk { background-image: url("flag-icons/flags/4x3/dk.svg"); }
+.dss-flag-do { background-image: url("flag-icons/flags/4x3/do.svg"); }
+.dss-flag-dz { background-image: url("flag-icons/flags/4x3/dz.svg"); }
+.dss-flag-ec { background-image: url("flag-icons/flags/4x3/ec.svg"); }
+.dss-flag-ee { background-image: url("flag-icons/flags/4x3/ee.svg"); }
+.dss-flag-eg { background-image: url("flag-icons/flags/4x3/eg.svg"); }
+.dss-flag-es { background-image: url("flag-icons/flags/4x3/es.svg"); }
+.dss-flag-es-ct { background-image: url("flag-icons/flags/4x3/es-ct.svg"); }
+.dss-flag-es-ga { background-image: url("flag-icons/flags/4x3/es-ga.svg"); }
+.dss-flag-es-pv { background-image: url("flag-icons/flags/4x3/es-pv.svg"); }
+.dss-flag-et { background-image: url("flag-icons/flags/4x3/et.svg"); }
+.dss-flag-fi { background-image: url("flag-icons/flags/4x3/fi.svg"); }
+.dss-flag-fj { background-image: url("flag-icons/flags/4x3/fj.svg"); }
+.dss-flag-fr { background-image: url("flag-icons/flags/4x3/fr.svg"); }
+.dss-flag-gb { background-image: url("flag-icons/flags/4x3/gb.svg"); }
+.dss-flag-gb-sct { background-image: url("flag-icons/flags/4x3/gb-sct.svg"); }
+.dss-flag-gb-wls { background-image: url("flag-icons/flags/4x3/gb-wls.svg"); }
+.dss-flag-ge { background-image: url("flag-icons/flags/4x3/ge.svg"); }
+.dss-flag-gh { background-image: url("flag-icons/flags/4x3/gh.svg"); }
+.dss-flag-gr { background-image: url("flag-icons/flags/4x3/gr.svg"); }
+.dss-flag-gt { background-image: url("flag-icons/flags/4x3/gt.svg"); }
+.dss-flag-gy { background-image: url("flag-icons/flags/4x3/gy.svg"); }
+.dss-flag-hk { background-image: url("flag-icons/flags/4x3/hk.svg"); }
+.dss-flag-hn { background-image: url("flag-icons/flags/4x3/hn.svg"); }
+.dss-flag-hr { background-image: url("flag-icons/flags/4x3/hr.svg"); }
+.dss-flag-ht { background-image: url("flag-icons/flags/4x3/ht.svg"); }
+.dss-flag-hu { background-image: url("flag-icons/flags/4x3/hu.svg"); }
+.dss-flag-id { background-image: url("flag-icons/flags/4x3/id.svg"); }
+.dss-flag-ie { background-image: url("flag-icons/flags/4x3/ie.svg"); }
+.dss-flag-il { background-image: url("flag-icons/flags/4x3/il.svg"); }
+.dss-flag-in { background-image: url("flag-icons/flags/4x3/in.svg"); }
+.dss-flag-iq { background-image: url("flag-icons/flags/4x3/iq.svg"); }
+.dss-flag-ir { background-image: url("flag-icons/flags/4x3/ir.svg"); }
+.dss-flag-is { background-image: url("flag-icons/flags/4x3/is.svg"); }
+.dss-flag-it { background-image: url("flag-icons/flags/4x3/it.svg"); }
+.dss-flag-jm { background-image: url("flag-icons/flags/4x3/jm.svg"); }
+.dss-flag-jo { background-image: url("flag-icons/flags/4x3/jo.svg"); }
+.dss-flag-jp { background-image: url("flag-icons/flags/4x3/jp.svg"); }
+.dss-flag-ke { background-image: url("flag-icons/flags/4x3/ke.svg"); }
+.dss-flag-kg { background-image: url("flag-icons/flags/4x3/kg.svg"); }
+.dss-flag-kh { background-image: url("flag-icons/flags/4x3/kh.svg"); }
+.dss-flag-kr { background-image: url("flag-icons/flags/4x3/kr.svg"); }
+.dss-flag-kw { background-image: url("flag-icons/flags/4x3/kw.svg"); }
+.dss-flag-kz { background-image: url("flag-icons/flags/4x3/kz.svg"); }
+.dss-flag-la { background-image: url("flag-icons/flags/4x3/la.svg"); }
+.dss-flag-lb { background-image: url("flag-icons/flags/4x3/lb.svg"); }
+.dss-flag-li { background-image: url("flag-icons/flags/4x3/li.svg"); }
+.dss-flag-lk { background-image: url("flag-icons/flags/4x3/lk.svg"); }
+.dss-flag-lt { background-image: url("flag-icons/flags/4x3/lt.svg"); }
+.dss-flag-lu { background-image: url("flag-icons/flags/4x3/lu.svg"); }
+.dss-flag-lv { background-image: url("flag-icons/flags/4x3/lv.svg"); }
+.dss-flag-ly { background-image: url("flag-icons/flags/4x3/ly.svg"); }
+.dss-flag-ma { background-image: url("flag-icons/flags/4x3/ma.svg"); }
+.dss-flag-mc { background-image: url("flag-icons/flags/4x3/mc.svg"); }
+.dss-flag-md { background-image: url("flag-icons/flags/4x3/md.svg"); }
+.dss-flag-me { background-image: url("flag-icons/flags/4x3/me.svg"); }
+.dss-flag-mg { background-image: url("flag-icons/flags/4x3/mg.svg"); }
+.dss-flag-mk { background-image: url("flag-icons/flags/4x3/mk.svg"); }
+.dss-flag-mm { background-image: url("flag-icons/flags/4x3/mm.svg"); }
+.dss-flag-mn { background-image: url("flag-icons/flags/4x3/mn.svg"); }
+.dss-flag-mt { background-image: url("flag-icons/flags/4x3/mt.svg"); }
+.dss-flag-mv { background-image: url("flag-icons/flags/4x3/mv.svg"); }
+.dss-flag-mx { background-image: url("flag-icons/flags/4x3/mx.svg"); }
+.dss-flag-my { background-image: url("flag-icons/flags/4x3/my.svg"); }
+.dss-flag-mz { background-image: url("flag-icons/flags/4x3/mz.svg"); }
+.dss-flag-na { background-image: url("flag-icons/flags/4x3/na.svg"); }
+.dss-flag-ng { background-image: url("flag-icons/flags/4x3/ng.svg"); }
+.dss-flag-ni { background-image: url("flag-icons/flags/4x3/ni.svg"); }
+.dss-flag-nl { background-image: url("flag-icons/flags/4x3/nl.svg"); }
+.dss-flag-no { background-image: url("flag-icons/flags/4x3/no.svg"); }
+.dss-flag-np { background-image: url("flag-icons/flags/4x3/np.svg"); }
+.dss-flag-nz { background-image: url("flag-icons/flags/4x3/nz.svg"); }
+.dss-flag-om { background-image: url("flag-icons/flags/4x3/om.svg"); }
+.dss-flag-pa { background-image: url("flag-icons/flags/4x3/pa.svg"); }
+.dss-flag-pe { background-image: url("flag-icons/flags/4x3/pe.svg"); }
+.dss-flag-pg { background-image: url("flag-icons/flags/4x3/pg.svg"); }
+.dss-flag-ph { background-image: url("flag-icons/flags/4x3/ph.svg"); }
+.dss-flag-pk { background-image: url("flag-icons/flags/4x3/pk.svg"); }
+.dss-flag-pl { background-image: url("flag-icons/flags/4x3/pl.svg"); }
+.dss-flag-pr { background-image: url("flag-icons/flags/4x3/pr.svg"); }
+.dss-flag-ps { background-image: url("flag-icons/flags/4x3/ps.svg"); }
+.dss-flag-pt { background-image: url("flag-icons/flags/4x3/pt.svg"); }
+.dss-flag-py { background-image: url("flag-icons/flags/4x3/py.svg"); }
+.dss-flag-qa { background-image: url("flag-icons/flags/4x3/qa.svg"); }
+.dss-flag-ro { background-image: url("flag-icons/flags/4x3/ro.svg"); }
+.dss-flag-rs { background-image: url("flag-icons/flags/4x3/rs.svg"); }
+.dss-flag-ru { background-image: url("flag-icons/flags/4x3/ru.svg"); }
+.dss-flag-rw { background-image: url("flag-icons/flags/4x3/rw.svg"); }
+.dss-flag-sa { background-image: url("flag-icons/flags/4x3/sa.svg"); }
+.dss-flag-sd { background-image: url("flag-icons/flags/4x3/sd.svg"); }
+.dss-flag-se { background-image: url("flag-icons/flags/4x3/se.svg"); }
+.dss-flag-sg { background-image: url("flag-icons/flags/4x3/sg.svg"); }
+.dss-flag-si { background-image: url("flag-icons/flags/4x3/si.svg"); }
+.dss-flag-sk { background-image: url("flag-icons/flags/4x3/sk.svg"); }
+.dss-flag-sm { background-image: url("flag-icons/flags/4x3/sm.svg"); }
+.dss-flag-sn { background-image: url("flag-icons/flags/4x3/sn.svg"); }
+.dss-flag-so { background-image: url("flag-icons/flags/4x3/so.svg"); }
+.dss-flag-sr { background-image: url("flag-icons/flags/4x3/sr.svg"); }
+.dss-flag-sv { background-image: url("flag-icons/flags/4x3/sv.svg"); }
+.dss-flag-sy { background-image: url("flag-icons/flags/4x3/sy.svg"); }
+.dss-flag-th { background-image: url("flag-icons/flags/4x3/th.svg"); }
+.dss-flag-tj { background-image: url("flag-icons/flags/4x3/tj.svg"); }
+.dss-flag-tm { background-image: url("flag-icons/flags/4x3/tm.svg"); }
+.dss-flag-tn { background-image: url("flag-icons/flags/4x3/tn.svg"); }
+.dss-flag-to { background-image: url("flag-icons/flags/4x3/to.svg"); }
+.dss-flag-tr { background-image: url("flag-icons/flags/4x3/tr.svg"); }
+.dss-flag-tt { background-image: url("flag-icons/flags/4x3/tt.svg"); }
+.dss-flag-tw { background-image: url("flag-icons/flags/4x3/tw.svg"); }
+.dss-flag-tz { background-image: url("flag-icons/flags/4x3/tz.svg"); }
+.dss-flag-ua { background-image: url("flag-icons/flags/4x3/ua.svg"); }
+.dss-flag-ug { background-image: url("flag-icons/flags/4x3/ug.svg"); }
+.dss-flag-us { background-image: url("flag-icons/flags/4x3/us.svg"); }
+.dss-flag-uy { background-image: url("flag-icons/flags/4x3/uy.svg"); }
+.dss-flag-uz { background-image: url("flag-icons/flags/4x3/uz.svg"); }
+.dss-flag-ve { background-image: url("flag-icons/flags/4x3/ve.svg"); }
+.dss-flag-vn { background-image: url("flag-icons/flags/4x3/vn.svg"); }
+.dss-flag-ws { background-image: url("flag-icons/flags/4x3/ws.svg"); }
+.dss-flag-ye { background-image: url("flag-icons/flags/4x3/ye.svg"); }
+.dss-flag-za { background-image: url("flag-icons/flags/4x3/za.svg"); }
+.dss-flag-zm { background-image: url("flag-icons/flags/4x3/zm.svg"); }
+.dss-flag-zw { background-image: url("flag-icons/flags/4x3/zw.svg"); }

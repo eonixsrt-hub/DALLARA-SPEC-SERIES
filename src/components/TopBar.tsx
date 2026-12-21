@@ -1,5 +1,6 @@
 import { User } from 'firebase/auth';
 import {
+  Bug,
   Check,
   Copy,
   LogOut,
@@ -12,7 +13,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { getIconBgMeta, IconBgStyle } from '../hooks/useUserSettings';
 import { AppLanguage, t, TranslationKey } from '../lib/i18n';
-import { PageRoute, TierMode } from '../types/league';
+import { APP_VERSION, PageRoute, TierMode } from '../types/league';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopBarProps {
@@ -67,6 +68,15 @@ export function TopBar({
   const [copiedId, setCopiedId] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const iconMeta = getIconBgMeta(iconBg);
   const effectiveAvatar = avatarUrl || user?.photoURL || '';
@@ -109,7 +119,13 @@ export function TopBar({
       document.body.removeChild(textarea);
     }
     setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => {
+      setCopiedId(false);
+      copiedTimerRef.current = null;
+    }, 2000);
   };
 
   const handleNav = (page: PageRoute) => {
@@ -164,8 +180,13 @@ export function TopBar({
                 }`}
               />
             </span>
-            <span className="text-[#F5F7FA]">
-              DALLARA <span className="text-[#FF6B00]">SPEC SERIES</span>
+            <span className="flex flex-col items-start text-left leading-none">
+              <span className="text-[#F5F7FA] leading-none">
+                DALLARA <span className="text-[#FF6B00]">SPEC SERIES</span>
+              </span>
+              <span className="dss-version-label mt-0.5 text-[9px] font-sans font-medium tracking-[0.14em] uppercase leading-none">
+                {APP_VERSION}
+              </span>
             </span>
           </button>
 
@@ -203,7 +224,8 @@ export function TopBar({
               item.id === 'store' ||
               item.id === 'sponsors' ||
               item.id === 'membership' ||
-              item.id === 'settings';
+              item.id === 'settings' ||
+              item.id === 'bugs';
             const active =
               tier === 'd1'
                 ? activePage === item.id
@@ -276,6 +298,14 @@ export function TopBar({
                   >
                     <Settings className="w-4 h-4 text-[#9AA3B2] shrink-0" />
                     Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('bugs')}
+                    className="w-full flex items-center gap-2 text-left px-3 py-2 text-sm text-[#D1D7E0] hover:bg-white/5 rounded-sm transition-colors cursor-pointer"
+                  >
+                    <Bug className="w-4 h-4 text-[#9AA3B2] shrink-0" />
+                    Bug Report Centre
                   </button>
                   {isOwner && (
                     <button
@@ -391,14 +421,19 @@ export function TopBar({
             ))}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            {[...NAV_ITEMS, { id: 'settings' as PageRoute, labelKey: 'nav.settings' as TranslationKey }].map(
+            {[
+              ...NAV_ITEMS,
+              { id: 'settings' as PageRoute, labelKey: 'nav.settings' as TranslationKey },
+              { id: 'bugs' as PageRoute, labelKey: 'nav.bugs' as TranslationKey },
+            ].map(
               (item) => {
                 const isShared =
                   item.id === 'rules' ||
                   item.id === 'store' ||
                   item.id === 'sponsors' ||
                   item.id === 'membership' ||
-                  item.id === 'settings';
+                  item.id === 'settings' ||
+                  item.id === 'bugs';
                 const active =
                   tier === 'd1'
                     ? activePage === item.id
