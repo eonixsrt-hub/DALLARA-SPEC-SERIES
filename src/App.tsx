@@ -33,6 +33,7 @@ import { HomePage } from './components/HomePage';
 import { MembershipPage } from './components/MembershipPage';
 import { NewsPage } from './components/NewsPage';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PullToRefresh } from './components/PullToRefresh';
 import { RaceDetailModal } from './components/RaceDetailModal';
 import { RegulationsPage } from './components/RegulationsPage';
 import { SecretPaddock } from './components/SecretPaddock';
@@ -1462,6 +1463,7 @@ function AppInner() {
   return (
     <div className="min-h-screen flex flex-col bg-[#0A0B0E] text-[#F5F7FA]">
       <OfflineIndicator />
+      <PullToRefresh />
       <TopBar
         activePage={activePage}
         onNavigate={(page) => {
