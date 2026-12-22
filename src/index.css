@@ -16,14 +16,28 @@
   color-scheme: dark;
 }
 
-html,
-body {
+html {
+  min-height: 100%;
   background-color: #0A0B0E;
   color: #F5F7FA;
   font-family: "DM Sans", system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
-  overscroll-behavior-y: contain;
+  overflow-x: clip;
   cursor: url('/sf23-cursor.svg') 5 5, auto;
+}
+
+body {
+  min-height: 100%;
+  background-color: #0A0B0E;
+  color: #F5F7FA;
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+  overflow-y: visible;
+  cursor: url('/sf23-cursor.svg') 5 5, auto;
+}
+
+@media (pointer: coarse) {
+  html {
+    overscroll-behavior-y: contain;
+  }
 }
 
 a,

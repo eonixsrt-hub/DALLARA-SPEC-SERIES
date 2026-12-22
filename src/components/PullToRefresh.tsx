@@ -5,6 +5,15 @@ const TRIGGER_THRESHOLD_PX = 72;
 const MAX_PULL_PX = 108;
 const RESISTANCE = 0.48;
 
+function getScrollTop(): number {
+  return (
+    window.scrollY ||
+    document.documentElement.scrollTop ||
+    document.body.scrollTop ||
+    0
+  );
+}
+
 function hasScrollableAncestor(target: EventTarget | null): boolean {
   let node = target instanceof Element ? target : null;
   while (node && node !== document.body && node !== document.documentElement) {
@@ -84,7 +93,7 @@ export function PullToRefresh() {
     const onTouchStart = (e: TouchEvent) => {
       if (phaseRef.current === 'refreshing' || phaseRef.current === 'offline') return;
       if (e.touches.length !== 1) return;
-      if (window.scrollY > 1) return;
+      if (getScrollTop() > 1) return;
       if (hasScrollableAncestor(e.target)) return;
 
       startYRef.current = e.touches[0].clientY;
@@ -97,7 +106,7 @@ export function PullToRefresh() {
       if (!trackingRef.current || startYRef.current === null || startXRef.current === null) {
         return;
       }
-      if (e.touches.length !== 1 || window.scrollY > 1) {
+      if (e.touches.length !== 1 || getScrollTop() > 1) {
         resetPull();
         return;
       }
@@ -117,8 +126,10 @@ export function PullToRefresh() {
 
       // Only claim the gesture once clearly pulling down at top
       const dampened = Math.min(MAX_PULL_PX, deltaY * RESISTANCE);
-      if (dampened > 6) {
-        e.preventDefault();
+      if (dampened > 10) {
+        if (e.cancelable) {
+          e.preventDefault();
+        }
         pullRef.current = dampened;
         setPullDistance(dampened);
         if (phaseRef.current !== 'pulling') {
