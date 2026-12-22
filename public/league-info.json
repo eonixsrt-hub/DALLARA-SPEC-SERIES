@@ -1,0 +1,75 @@
+{
+  "name": "Dallara Spec Series",
+  "shortName": "DSS",
+  "url": "https://dallara-spec-series.vercel.app/",
+  "platform": "Gran Turismo 7",
+  "car": "Dallara SF23 Super Formula",
+  "season": "Season 1",
+  "appVersion": "Beta version 1.2",
+  "language": "en-GB",
+  "contactEmail": "eonixsrt@gmail.com",
+  "links": {
+    "llmsTxt": "https://dallara-spec-series.vercel.app/llms.txt",
+    "sitemapXml": "https://dallara-spec-series.vercel.app/sitemap.xml",
+    "dss1CalendarIcs": "https://dallara-spec-series.vercel.app/dallara-spec-series-s1.ics",
+    "dss2CalendarIcs": "https://dallara-spec-series.vercel.app/dallara-spec-series-dss2-s1.ics",
+    "repository": "https://github.com/eonixsrt-hub/DALLARA-SPEC-SERIES"
+  },
+  "features": [
+    "DSS1 (12-round flagship Sunday championship)",
+    "DSS2 (8-round Saturday development championship for drivers below rating B)",
+    "Live standings and race classifications",
+    "Accurate outlines for all 12 circuits",
+    "Driver of the Day voting strip with live results",
+    "Head-to-Head driver comparison and Season Archive / Hall of Fame",
+    "Clickable Driver and Team Career Cards",
+    "$100.0M Fantasy League with 3 drivers, 1 constructor, 2x Captain, dynamic Market Mover pricing, and inspectable public leaderboards",
+    "News bulletins with direct phone/device cover photo uploads",
+    "Store, Sponsors, Regulations §1–§17, VIP Premium Member Package (€3.00), Settings, and Bug Report Centre"
+  ],
+  "dss1": {
+    "schedule": "Sundays · 4:00 PM GMT",
+    "teams": [
+      { "name": "TEAM CZK", "drivers": ["DAILYGT7 (#29)", "CAMERON HILL (#65)", "SHONZI (#98, Reserve)"] },
+      { "name": "EÔNIX", "drivers": ["SIMBAMPE (#22)", "ALEX (#8)", "YUX (#94, Reserve)"] },
+      { "name": "VOLANTE", "drivers": ["FIERCE (#11)", "MONKE (#51)", "KUZEY (#14, Reserve)"] },
+      { "name": "MGR SIMSPORTS", "drivers": ["KING (#31)", "NAPPINI (#67)", "KENJA (#4)"] },
+      { "name": "DPR RACING", "drivers": ["SEEMLOL (#17)", "SKAIJO (#77)"] },
+      { "name": "FTR TEAM", "drivers": ["ARNO (#18)", "JACOB (#21)", "LUKA URCALECY (#13, Reserve)"] }
+    ],
+    "calendar": [
+      { "round": 1, "name": "Canadian Grand Prix", "circuit": "Circuit Gilles Villeneuve", "date": "2026-12-06", "laps": 38, "lengthKm": "4.361" },
+      { "round": 2, "name": "Japanese Grand Prix", "circuit": "Suzuka Circuit", "date": "2026-12-13", "laps": 28, "lengthKm": "5.807" },
+      { "round": 3, "name": "Fuji Sprint Weekend", "circuit": "Fuji International Speedway", "date": "2026-12-20", "sprintDate": "2026-12-19", "laps": 34, "sprintLaps": 16, "lengthKm": "4.563" },
+      { "round": 4, "name": "Spanish Grand Prix", "circuit": "Circuit de Barcelona-Catalunya", "date": "2027-01-03", "laps": 34, "lengthKm": "4.657" },
+      { "round": 5, "name": "Austrian Grand Prix", "circuit": "Red Bull Ring", "date": "2027-01-10", "laps": 38, "lengthKm": "4.318" },
+      { "round": 6, "name": "British Grand Prix", "circuit": "Brands Hatch GP", "date": "2027-01-17", "laps": 40, "lengthKm": "3.908" },
+      { "round": 7, "name": "Belgian Grand Prix", "circuit": "Circuit de Spa-Francorchamps", "date": "2027-01-31", "laps": 24, "lengthKm": "7.004" },
+      { "round": 8, "name": "Italian Grand Prix", "circuit": "Autodromo Nazionale Monza", "date": "2027-02-07", "laps": 29, "lengthKm": "5.793" },
+      { "round": 9, "name": "United States Grand Prix", "circuit": "Watkins Glen International", "date": "2027-02-14", "laps": 30, "lengthKm": "5.430" },
+      { "round": 10, "name": "São Paulo Grand Prix", "circuit": "Autódromo José Carlos Pace (Interlagos)", "date": "2027-02-21", "laps": 37, "lengthKm": "4.309" },
+      { "round": 11, "name": "Kyushu Grand Prix", "circuit": "Autopolis International", "date": "2027-02-28", "laps": 34, "lengthKm": "4.674" },
+      { "round": 12, "name": "Abu Dhabi Grand Prix", "circuit": "Yas Marina Circuit", "date": "2027-03-07", "laps": 31, "lengthKm": "5.281", "finale": true }
+    ]
+  },
+  "dss2": {
+    "schedule": "Saturdays · 4:00 PM GMT",
+    "teams": [
+      { "name": "EÔNIX ACADEMY", "drivers": ["JASON (#33)", "ALLANSKI (#17)", "JEONSAUX (#44, Reserve)"] },
+      { "name": "PALITH", "drivers": ["KAMI (#19)", "K. SZYMCZAK (#68)"] },
+      { "name": "BRAWN EGP", "drivers": ["VINNIE (#12)", "ASHACKELL (#5)"] },
+      { "name": "LYNIX GP", "drivers": ["SALETTI (#14)", "MAURIXX (#41)"] },
+      { "name": "TEAM VRA", "drivers": ["MONTY (#36)", "KOLOSGAMING (#79)"] }
+    ],
+    "calendar": [
+      { "round": 1, "name": "Japanese Grand Prix", "circuit": "Suzuka Circuit", "date": "2027-01-02" },
+      { "round": 2, "name": "Spanish Grand Prix", "circuit": "Circuit de Barcelona-Catalunya", "date": "2027-01-09" },
+      { "round": 3, "name": "Austrian Grand Prix", "circuit": "Red Bull Ring", "date": "2027-01-16" },
+      { "round": 4, "name": "Belgian Grand Prix", "circuit": "Circuit de Spa-Francorchamps", "date": "2027-01-30" },
+      { "round": 5, "name": "Italian Grand Prix", "circuit": "Autodromo Nazionale Monza", "date": "2027-02-06" },
+      { "round": 6, "name": "São Paulo Grand Prix", "circuit": "Autódromo José Carlos Pace (Interlagos)", "date": "2027-02-13" },
+      { "round": 7, "name": "United States Grand Prix", "circuit": "Watkins Glen International", "date": "2027-02-20" },
+      { "round": 8, "name": "Abu Dhabi Grand Prix", "circuit": "Yas Marina Circuit", "date": "2027-03-06", "finale": true }
+    ]
+  }
+}

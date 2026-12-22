@@ -53,11 +53,15 @@ export default defineConfig(() => {
         },
         workbox: {
           importScripts: ['/sw-notifications.js'],
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallbackDenylist: [
             /^\/robots\.txt$/i,
             /^\/llms\.txt$/i,
+            /^\/league-info\.json$/i,
             /^\/sitemap\.xml$/i,
             /^\/google[a-z0-9]+\.html$/i,
             /\.ics$/i,

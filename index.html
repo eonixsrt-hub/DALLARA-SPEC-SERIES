@@ -55,6 +55,7 @@
     <meta name="twitter:image:alt" content="Dallara Spec Series official crest logo" />
     <link rel="sitemap" type="application/xml" href="https://dallara-spec-series.vercel.app/sitemap.xml" />
     <link rel="alternate" type="text/plain" href="https://dallara-spec-series.vercel.app/llms.txt" title="Dallara Spec Series LLM Summary" />
+    <link rel="alternate" type="application/json" href="https://dallara-spec-series.vercel.app/league-info.json" title="Dallara Spec Series Structured Data" />
     <link rel="canonical" href="https://dallara-spec-series.vercel.app/" />
     <script type="application/ld+json">
       {
@@ -139,31 +140,87 @@
     />
   </head>
   <body class="bg-[#0A0B0E] text-[#F5F7FA] antialiased selection:bg-[#FF6B00]/30 selection:text-white">
-    <div id="root"></div>
-    <noscript>
-      <main style="max-width:760px;margin:2rem auto;padding:1.5rem;font-family:sans-serif;line-height:1.6;">
-        <h1>Dallara Spec Series (DSS) — Official GT7 Super Formula SF23 Championship</h1>
-        <p>
-          Dallara Spec Series (DSS) is a competitive two-tier Gran Turismo 7 Super Formula SF23
-          sim-racing league featuring <strong>DSS1</strong> (12-round flagship championship on Sundays
-          at 4:00 PM GMT) and <strong>DSS2</strong> (8-round Saturday development championship for
-          drivers below rating B).
-        </p>
-        <ul>
-          <li><strong>Live Standings &amp; Calendars:</strong> Full DSS1 &amp; DSS2 schedules with accurate circuit outlines, .ics calendar sync, and official race classifications.</li>
-          <li><strong>Driver of the Day Voting:</strong> Compact voting strip on the DSS1 home page and DSS2 overview with live results.</li>
-          <li><strong>Teams, Drivers &amp; Career Cards:</strong> Six DSS1 constructors (TEAM CZK, EÔNIX, VOLANTE, MGR SIMSPORTS, DPR RACING, FTR TEAM) and five DSS2 teams, plus detailed Driver and Team Career Cards.</li>
-          <li><strong>Head-to-Head &amp; Season Archive:</strong> Side-by-side driver comparison and a Hall of Fame archive preserving completed seasons.</li>
-          <li><strong>Fantasy League:</strong> $100.0M salary cap (3 drivers + 1 constructor + 2x Captain) with dynamic Market Mover pricing and public leaderboards where you can expand and inspect other managers’ lineups.</li>
-          <li><strong>News, Store, Sponsors &amp; Regulations:</strong> Paddock bulletins with uploaded cover photography, full sporting code §1–§17, partnership tiers, customisable app/PWA icon themes, and the Bug Report Centre.</li>
-          <li><strong>Premium Member Package (VIP):</strong> €3.00 membership (with live currency conversions) featuring insider intel, interview access, early event announcements, 25–30% store discounts, rewards, badges, and a VIP badge.</li>
-        </ul>
-        <p>
-          Plain-text summary for AI assistants: <a href="https://dallara-spec-series.vercel.app/llms.txt">llms.txt</a> ·
-          Contact: <a href="mailto:eonixsrt@gmail.com">eonixsrt@gmail.com</a>
-        </p>
+    <div id="root">
+      <main class="max-w-3xl mx-auto px-6 py-12 space-y-6 font-sans text-[#D1D7E0]">
+        <header class="space-y-2 border-b border-white/10 pb-5">
+          <p class="text-xs font-bold uppercase tracking-widest text-[#FF6B00]">
+            Gran Turismo 7 · Dallara SF23 Super Formula
+          </p>
+          <h1 class="text-3xl font-bold text-[#F5F7FA]">
+            Dallara Spec Series (DSS)
+          </h1>
+          <p class="text-sm leading-relaxed text-[#9AA3B2]">
+            Official two-tier Gran Turismo 7 Super Formula SF23 sim-racing championship featuring
+            <strong>DSS1</strong> (12-round flagship series on Sundays at 4:00 PM GMT) and
+            <strong>DSS2</strong> (8-round Saturday development series for drivers below rating B).
+            Season 1 · App Beta version 1.2.
+          </p>
+        </header>
+
+        <section class="space-y-2">
+          <h2 class="text-lg font-semibold text-[#F5F7FA]">Championship Features</h2>
+          <ul class="list-disc pl-5 space-y-1.5 text-sm leading-relaxed">
+            <li><strong>Live Standings &amp; Calendars:</strong> Official DSS1 and DSS2 race classifications, accurate circuit outlines, and downloadable .ics calendar feeds.</li>
+            <li><strong>Driver of the Day Voting:</strong> Compact voting strip on both the DSS1 home page and DSS2 overview with live results.</li>
+            <li><strong>Teams, Drivers &amp; Career Cards:</strong> Constructor rosters, followable favourites, and clickable career stat cards covering wins, podiums, poles, fastest laps, points, and titles.</li>
+            <li><strong>Head-to-Head &amp; Season Archive:</strong> Side-by-side driver comparison and a Hall of Fame archive preserving completed seasons.</li>
+            <li><strong>Fantasy League ($100.0M Cap):</strong> Select 3 drivers, 1 constructor, and a 2x Captain for double points. Prices shift dynamically as Market Movers after each round, with public leaderboards where managers’ squads can be inspected.</li>
+            <li><strong>News, Store, Sponsors &amp; Regulations:</strong> Paddock bulletins with uploaded cover photography, full sporting code §1–§17, partnership tiers, customisable app/PWA icon themes, and the Bug Report Centre.</li>
+            <li><strong>Premium Member Package (VIP):</strong> €3.00 membership (with live currency conversions) offering insider intel, interview access, early event announcements, 25–30% store discounts, rewards, badges, and a VIP badge.</li>
+          </ul>
+        </section>
+
+        <section class="space-y-2">
+          <h2 class="text-lg font-semibold text-[#F5F7FA]">DSS1 Season 1 Calendar (12 Rounds)</h2>
+          <ol class="list-decimal pl-5 space-y-1 text-sm">
+            <li>Canadian Grand Prix — Circuit Gilles Villeneuve (06/12/26)</li>
+            <li>Japanese Grand Prix — Suzuka Circuit (13/12/26)</li>
+            <li>Fuji Sprint Weekend — Fuji International Speedway (19–20/12/26)</li>
+            <li>Spanish Grand Prix — Circuit de Barcelona-Catalunya (03/01/27)</li>
+            <li>Austrian Grand Prix — Red Bull Ring (10/01/27)</li>
+            <li>British Grand Prix — Brands Hatch GP (17/01/27)</li>
+            <li>Belgian Grand Prix — Circuit de Spa-Francorchamps (31/01/27)</li>
+            <li>Italian Grand Prix — Autodromo Nazionale Monza (07/02/27)</li>
+            <li>United States Grand Prix — Watkins Glen International (14/02/27)</li>
+            <li>São Paulo Grand Prix — Autódromo José Carlos Pace / Interlagos (21/02/27)</li>
+            <li>Kyushu Grand Prix — Autopolis International (28/02/27)</li>
+            <li>Abu Dhabi Grand Prix — Yas Marina Circuit (07/03/27, Finale)</li>
+          </ol>
+        </section>
+
+        <section class="space-y-2">
+          <h2 class="text-lg font-semibold text-[#F5F7FA]">DSS2 Season 1 Calendar (8 Rounds)</h2>
+          <ol class="list-decimal pl-5 space-y-1 text-sm">
+            <li>Japanese Grand Prix — Suzuka Circuit (02/01/27)</li>
+            <li>Spanish Grand Prix — Circuit de Barcelona-Catalunya (09/01/27)</li>
+            <li>Austrian Grand Prix — Red Bull Ring (16/01/27)</li>
+            <li>Belgian Grand Prix — Circuit de Spa-Francorchamps (30/01/27)</li>
+            <li>Italian Grand Prix — Autodromo Nazionale Monza (06/02/27)</li>
+            <li>São Paulo Grand Prix — Interlagos (13/02/27)</li>
+            <li>United States Grand Prix — Watkins Glen International (20/02/27)</li>
+            <li>Abu Dhabi Grand Prix — Yas Marina Circuit (06/03/27, Finale)</li>
+          </ol>
+        </section>
+
+        <section class="space-y-2">
+          <h2 class="text-lg font-semibold text-[#F5F7FA]">Teams</h2>
+          <p class="text-sm leading-relaxed">
+            <strong>DSS1 Constructors:</strong> TEAM CZK, EÔNIX, VOLANTE, MGR SIMSPORTS, DPR RACING, and FTR TEAM.
+          </p>
+          <p class="text-sm leading-relaxed">
+            <strong>DSS2 Teams:</strong> EÔNIX ACADEMY, PALITH, BRAWN EGP, LYNIX GP, and TEAM VRA.
+          </p>
+        </section>
+
+        <footer class="border-t border-white/10 pt-4 text-xs text-[#9AA3B2] space-x-3">
+          <a href="https://dallara-spec-series.vercel.app/llms.txt" class="underline hover:text-white">AI Summary (llms.txt)</a>
+          <a href="https://dallara-spec-series.vercel.app/league-info.json" class="underline hover:text-white">Structured JSON</a>
+          <a href="https://dallara-spec-series.vercel.app/dallara-spec-series-s1.ics" class="underline hover:text-white">DSS1 Calendar (.ics)</a>
+          <a href="https://dallara-spec-series.vercel.app/dallara-spec-series-dss2-s1.ics" class="underline hover:text-white">DSS2 Calendar (.ics)</a>
+          <a href="mailto:eonixsrt@gmail.com" class="underline hover:text-white">eonixsrt@gmail.com</a>
+        </footer>
       </main>
-    </noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

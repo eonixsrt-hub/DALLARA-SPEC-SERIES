@@ -153,8 +153,12 @@ async function deliverDeviceNotification(
   }
 
   if (typeof window !== 'undefined' && 'Notification' in window) {
-    new Notification(title, options);
-    return true;
+    try {
+      new Notification(title, options);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   return false;

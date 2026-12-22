@@ -9,6 +9,7 @@
 - **Current Release:** Season 1 (App: Beta version 1.2)
 - **Language:** British English (en-GB), with additional translated interface options
 - **Contact:** eonixsrt@gmail.com
+- **Structured Data (JSON):** https://dallara-spec-series.vercel.app/league-info.json
 - **Source Repository:** https://github.com/eonixsrt-hub/DALLARA-SPEC-SERIES
 
 ## Championships
