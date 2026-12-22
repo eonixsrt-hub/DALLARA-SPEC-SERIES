@@ -339,8 +339,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 38,
     turns: 14,
     distanceKm: '165.7',
+    // CGV Montreal: Senna S, T3-T4 chicane, T6-T7 chicane, L'Épingle hairpin, Casino straight, Wall of Champions
     trackPathSvg:
-      'M 22 62 L 42 62 L 50 56 L 78 52 L 88 46 L 84 36 L 66 38 L 60 32 L 72 24 L 62 18 L 36 24 L 28 32 L 16 38 L 14 54 Z',
+      'M 18 56 L 34 54 L 38 48 L 35 42 L 43 41 L 49 39 L 51 34 L 58 35 L 67 29 L 70 24 L 77 25 L 89 17 Q 94 20 89 25 L 60 45 L 25 61 L 19 63 L 14 58 Z',
   },
   {
     id: 'round-2',
@@ -357,8 +358,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 28,
     turns: 18,
     distanceKm: '162.6',
+    // Suzuka GP (Long): figure-8 crossover, T1-T2, Esses, Dunlop, Degner, underpass, Hairpin, 200R, Spoon, back straight overpass, 130R, Casio chicane
     trackPathSvg:
-      'M 12 46 L 34 46 L 44 36 L 52 44 L 62 34 L 74 34 L 84 22 L 88 30 L 76 48 L 58 58 L 42 52 L 26 62 L 12 58 Z',
+      'M 70 32 L 88 22 Q 94 28 86 38 L 81 42 Q 76 38 73 46 Q 69 51 64 46 Q 59 54 52 54 L 46 60 L 46 68 L 38 66 L 39 40 L 40 20 Q 35 13 30 20 L 20 30 L 12 44 Q 7 53 16 58 L 24 52 L 39 38 L 58 20 Q 65 17 68 24 L 66 30 Z',
   },
   {
     id: 'round-3',
@@ -378,8 +380,9 @@ export const CALENDAR: RaceRound[] = [
     sprintLaps: 16,
     turns: 16,
     distanceKm: '155.1',
+    // Fuji Long Course: massive 1.475 km straight, tight T1 hairpin, Coca-Cola, sweeping 100R, Advant hairpin, Dunlop/Panasonic Sector 3 twisties
     trackPathSvg:
-      'M 16 58 L 76 58 L 86 50 L 80 34 L 68 38 L 58 26 L 40 28 L 32 40 L 22 36 L 14 44 Z',
+      'M 10 58 L 76 58 Q 84 58 80 48 L 62 46 L 54 38 L 74 34 Q 88 30 82 18 Q 70 14 58 28 L 49 28 Q 44 18 40 26 L 26 26 L 20 34 L 26 40 L 19 46 L 13 42 Q 7 48 10 58 Z',
   },
   {
     id: 'round-4',
@@ -396,8 +399,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 34,
     turns: 14,
     distanceKm: '158.3',
+    // Barcelona-Catalunya (No Chicane): Elf chicane, long T3 Renault sweep, Repsol, Seat hairpin, Campsa, La Caixa, fast sweeping T13-T14 final double-right
     trackPathSvg:
-      'M 14 54 L 64 56 L 84 48 L 80 34 L 66 28 L 58 38 L 44 20 L 24 24 L 22 38 L 12 42 Z',
+      'M 16 60 L 69 60 Q 76 60 72 51 L 71 42 Q 86 37 83 22 Q 80 14 66 18 L 58 22 Q 48 15 45 25 L 54 32 L 56 39 L 47 44 L 40 37 L 38 23 L 28 21 L 13 35 Q 10 41 20 42 L 15 49 Q 10 57 16 60 Z',
   },
   {
     id: 'round-5',
@@ -414,8 +418,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 38,
     turns: 10,
     distanceKm: '164.1',
+    // Red Bull Ring: steep climbs to T1, Remus T3 hairpin, Schlossgold T4, Rauch/Würth sweepers, Rindt onto pit straight
     trackPathSvg:
-      'M 18 58 L 72 56 L 82 40 L 66 22 L 50 30 L 34 26 L 20 34 L 24 44 Z',
+      'M 76 58 L 18 59 Q 12 59 16 52 L 38 17 Q 42 12 46 18 L 76 34 Q 82 37 76 42 L 56 41 Q 44 42 40 48 Q 36 41 31 44 L 30 50 L 76 50 Q 82 51 76 58 Z',
   },
   {
     id: 'round-6',
@@ -432,8 +437,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 40,
     turns: 9,
     distanceKm: '156.3',
+    // Brands Hatch GP: Brabham straight, Paddock Hill, Druids hairpin, Graham Hill, Surtees, Pilgrim's Drop, Hawthorn, Westfield, Dingle Dell, Stirlings, Clark
     trackPathSvg:
-      'M 18 52 L 52 58 L 82 46 L 80 28 L 62 20 L 48 34 L 30 28 L 16 38 Z',
+      'M 14 48 L 36 53 Q 46 52 44 37 Q 42 30 35 35 L 33 43 L 19 41 Q 12 32 18 28 L 52 25 L 74 21 Q 89 21 88 32 Q 87 40 74 44 L 66 52 L 54 58 L 38 62 Q 20 62 14 55 Z',
   },
   {
     id: 'round-7',
@@ -450,8 +456,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 24,
     turns: 19,
     distanceKm: '168.1',
+    // Spa-Francorchamps 24h / GP: La Source, Eau Rouge/Raidillon, Kemmel straight, Les Combes, Bruxelles, Pouhon, Campus, Stavelot, Blanchimont, Bus Stop chicane
     trackPathSvg:
-      'M 14 58 L 30 56 L 34 40 L 66 22 L 86 24 L 82 40 L 64 46 L 52 58 L 30 62 Z',
+      'M 14 56 Q 10 62 18 62 L 24 54 L 24 44 L 33 39 L 62 21 L 70 18 L 76 23 L 84 18 Q 92 22 86 31 L 78 36 L 80 44 L 66 44 L 60 54 Q 53 60 48 52 L 45 45 L 38 50 L 36 60 Q 32 67 25 63 L 18 59 L 17 55 Z',
   },
   {
     id: 'round-8',
@@ -468,8 +475,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 29,
     turns: 11,
     distanceKm: '168.0',
+    // Monza (with Chicanes): main straight, Variante del Rettifilo, Curva Grande, Variante della Roggia, Lesmo 1 & 2, Serraglio, Variante Ascari, Parabolica
     trackPathSvg:
-      'M 16 58 L 82 58 L 86 48 L 78 24 L 58 20 L 48 28 L 28 24 L 18 32 Z',
+      'M 14 62 L 72 62 L 72 57 L 78 56 L 78 50 Q 88 41 83 26 Q 79 18 71 18 L 65 18 L 63 14 L 54 14 L 46 18 L 41 18 L 35 26 L 23 34 L 18 34 L 16 39 L 11 39 L 10 54 Q 8 62 14 62 Z',
   },
   {
     id: 'round-9',
@@ -486,8 +494,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 30,
     turns: 11,
     distanceKm: '162.9',
+    // Watkins Glen Long Course (with The Boot): Pit straight, T1, Esses, Back straight, Inner Loop / Bus Stop, Outer Loop, full Boot drop/Toe/Heel, T9-T11
     trackPathSvg:
-      'M 16 54 L 58 58 L 84 48 L 84 26 L 68 20 L 56 34 L 40 24 L 22 28 L 14 40 Z',
+      'M 48 54 L 82 54 Q 90 54 88 46 L 83 37 Q 81 27 72 25 L 59 17 L 44 16 L 41 10 L 34 12 L 32 16 L 18 18 Q 10 22 16 30 L 26 30 L 28 42 L 22 48 L 14 57 Q 12 68 23 68 Q 34 66 34 52 L 34 45 Q 39 39 45 45 L 46 54 Z',
   },
   {
     id: 'round-10',
@@ -504,8 +513,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 37,
     turns: 15,
     distanceKm: '159.4',
+    // Interlagos: Senna S, Reta Oposta, Descida do Lago, Ferradura, Laranjinha, Pinheirinho, Bico de Pato, Mergulho, Junção, Subida dos Boxes
     trackPathSvg:
-      'M 18 46 L 44 60 L 78 52 L 84 36 L 66 22 L 50 32 L 36 22 L 22 30 Z',
+      'M 14 34 L 14 22 Q 16 12 22 16 L 76 18 Q 88 20 84 32 L 79 38 L 65 38 L 61 46 L 54 50 L 48 42 L 41 46 Q 38 56 48 57 L 64 56 Q 73 61 64 66 L 28 66 Q 19 66 17 58 L 12 46 Z',
   },
   {
     id: 'round-11',
@@ -522,8 +532,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 34,
     turns: 18,
     distanceKm: '158.9',
+    // Autopolis Long Course: long main straight, T1 right hairpin, uphill S-curves, Jet Coaster hillside sweep, tight technical Sector 3
     trackPathSvg:
-      'M 14 54 L 66 56 L 86 42 L 76 24 L 56 28 L 46 42 L 32 28 L 16 36 Z',
+      'M 14 56 L 68 56 Q 87 56 86 44 L 74 37 L 68 35 L 72 26 Q 66 18 58 20 L 50 18 L 45 28 L 34 23 Q 20 20 17 30 Q 15 37 24 38 L 35 42 L 32 49 L 20 46 Q 10 46 10 54 Z',
   },
   {
     id: 'round-12',
@@ -541,8 +552,9 @@ export const CALENDAR: RaceRound[] = [
     laps: 31,
     turns: 16,
     distanceKm: '163.7',
+    // Yas Marina Bay GP (updated layout): T1-T4, North Hairpin, 1.2 km back straight, T6-T7 chicane, banked Marsa Corner, W Hotel marina section
     trackPathSvg:
-      'M 16 56 L 56 58 L 84 52 L 86 38 L 70 36 L 64 22 L 42 20 L 34 32 L 18 32 L 14 44 Z',
+      'M 18 46 L 18 30 L 12 24 Q 11 16 20 16 L 76 16 L 82 20 L 80 26 L 88 36 Q 91 46 80 46 L 54 44 L 50 49 L 52 56 L 64 58 L 64 66 L 42 66 L 38 60 L 24 62 Q 15 62 16 54 Z',
   },
 ];
 

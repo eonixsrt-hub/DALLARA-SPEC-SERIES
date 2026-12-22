@@ -58,9 +58,9 @@ export const SF23_REGULATIONS = [
   },
   {
     code: 'FORMATION',
-    title: 'Formation Lap (Warmup Session)',
+    title: 'Formation Lap (Warm-up Session)',
     detail:
-      'Between Qualifying and Race Start, the warmup session is used for a formation lap. Drivers exit the pits in grid order, limit speed to 100 mph / 161 kph, and line up in their designated grid spots.',
+      'Between Qualifying and Race Start, the warm-up session is used for a formation lap. Drivers exit the pits in grid order, limit speed to 100 mph / 161 kph, and line up in their designated grid spots.',
   },
   {
     code: 'QUALIFYING',
@@ -142,7 +142,7 @@ export const PENALTY_BANDS: PenaltyBand[] = [
     code: '15S',
     label: '15 Seconds',
     summary:
-      'Heavy forcing off or crowding; avoidable severe collision; collision causing spin; significant vehicle damage; forced retirement; unsafe rejoin causing spin or significant damage; grossly negligent contact; brake-checking; deliberate blocking or forcing off; deliberate slowing to obstruct; repeated dangerous blocking/defending/impeding; multiple drivers endangered; dangerous conduct toward or deliberate blocking of lapped driver; gross unsporting conduct; severe dangerous driving.',
+      'Heavy forcing off or crowding; avoidable severe collision; collision causing spin; significant vehicle damage; forced retirement; unsafe rejoin causing spin or significant damage; grossly negligent contact; brake-checking; deliberate blocking or forcing off; deliberate slowing to obstruct; repeated dangerous blocking/defending/impeding; multiple drivers endangered; dangerous conduct towards, or deliberate blocking of, a lapped driver; gross unsporting conduct; severe dangerous driving.',
   },
   {
     code: '20S',
@@ -154,14 +154,14 @@ export const PENALTY_BANDS: PenaltyBand[] = [
     code: '30S',
     label: '30 Seconds',
     summary:
-      'Deliberate ramming, collision, spinning of opponent, or damage; retaliation collision; deliberate brake-check; deliberate race destruction or collision creation; forcing off with deliberate contact; deliberate manipulation of battle or collision for teammate; repeated deliberate misconduct; deliberate causing retirement.',
+      'Deliberate ramming, collision, spinning of opponent, or damage; retaliation collision; deliberate brake-check; deliberate race destruction or collision creation; forcing off with deliberate contact; deliberate manipulation of a battle or collision for a teammate; repeated deliberate misconduct; deliberately causing retirement.',
     accent: true,
   },
   {
     code: 'DSQ',
     label: 'Disqualification',
     summary:
-      'Race-result manipulation; deliberate race destruction; repeated deliberate ramming or spinning; deliberate collision to manipulate championship; repeated severe offences after 30s penalties; extreme dangerous conduct; repeated refusal to comply with steward decisions; proven race manipulation agreements. Does not cancel compensation owed.',
+      'Race-result manipulation; deliberate race destruction; repeated deliberate ramming or spinning; deliberate collision to manipulate the championship; repeated severe offences after 30s penalties; extremely dangerous conduct; repeated refusal to comply with steward decisions; proven race manipulation agreements. Does not cancel compensation owed.',
     accent: true,
   },
 ];
@@ -182,13 +182,13 @@ export const SEVERITY_LEVELS: SeverityLevel[] = [
   {
     level: 'S3',
     name: 'Severe',
-    criteria: 'Contact causing spin, significant forced off, multiple affected drivers, significant danger, or avoidable loss of control.',
+    criteria: 'Contact causing spin, significant forcing off, multiple affected drivers, significant danger, or avoidable loss of control.',
     penalty: '15s',
   },
   {
     level: 'S4',
     name: 'Very Severe',
-    criteria: 'Significant damage, forced repair stop, retirement as direct consequence, gross negligence, or repeated dangerous conduct.',
+    criteria: 'Significant damage, forced repair stop, retirement as a direct consequence, gross negligence, or repeated dangerous conduct.',
     penalty: '20s',
   },
   {
@@ -374,7 +374,7 @@ export const SPORTING_SECTIONS: SportingSection[] = [
       { code: '10.2', title: 'Blue-Flag Equivalent', text: 'The obligation to yield applies without requiring a flag display. Yield at the next safe opportunity.' },
       { code: '10.3', title: 'When to Yield', text: "Yield when the lapping driver has a clear passing opportunity, is substantially faster, and a safe yield is possible without interfering with the lapped driver's own battle." },
       { code: '10.4', title: 'Obstruction', text: 'Includes deliberate blocking, multiple defensive moves, forcing off, dangerous closing, unnecessary braking/slowing, contact, or track-limit defence.' },
-      { code: '10.5', title: 'Lapping Driver', text: 'Must conduct a controlled pass without forcing insufficient overlap or pushing the lapped car off.' },
+      { code: '10.5', title: 'Lapping Driver', text: 'Must conduct a controlled pass without attempting a pass with insufficient overlap or pushing the lapped car off.' },
     ],
   },
   {

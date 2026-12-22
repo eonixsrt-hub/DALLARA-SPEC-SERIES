@@ -1,14 +1,121 @@
-import { Image as ImageIcon, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { LEAGUE_IMAGE_OPTIONS, LEAGUE_IMAGES } from '../data/leagueData';
+import { Image as ImageIcon, Trash2, Upload, X } from 'lucide-react';
+import { ChangeEvent, DragEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { ImageKey, NewsArticle, NewsCategory } from '../types/league';
 
-export function resolveArticleImage(article: Pick<NewsArticle, 'imageKey' | 'imageUrl'>): string {
+const SAFE_DATA_IMAGE_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const IMAGE_EXTENSION_RE = /\.(jpe?g|png|webp|heic|heif|gif)$/i;
+const MAX_UPLOADED_TARGET_CHARS = 140000;
+const MAX_RULE_DATA_URL_CHARS = 160000;
+const MAX_INPUT_FILE_BYTES = 20 * 1024 * 1024;
+const DEFAULT_IMAGE_KEY: ImageKey = 'paddock_launch';
+
+export function isSafeArticleImageUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.length <= 500 && trimmed.startsWith('https://')) return true;
+  if (trimmed.length <= MAX_RULE_DATA_URL_CHARS && SAFE_DATA_IMAGE_RE.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
+export function resolveArticleImage(
+  article: Pick<NewsArticle, 'imageKey' | 'imageUrl'>
+): string | null {
   const custom = article.imageUrl?.trim();
-  if (custom && custom.startsWith('https://')) {
+  if (custom && isSafeArticleImageUrl(custom)) {
     return custom;
   }
-  return LEAGUE_IMAGES[article.imageKey] || LEAGUE_IMAGES.paddock_launch;
+  return null;
+}
+
+async function compressArticlePhoto(file: File): Promise<string> {
+  if (file.size > MAX_INPUT_FILE_BYTES) {
+    throw new Error('This photo is larger than 20 MB. Please choose a smaller image.');
+  }
+  const hasImageMime = file.type.startsWith('image/');
+  const hasUnknownMime = !file.type || file.type === 'application/octet-stream';
+  const hasImageExt = hasUnknownMime && IMAGE_EXTENSION_RE.test(file.name);
+  if (!hasImageMime && !hasImageExt) {
+    throw new Error('Please choose a photo file (JPEG, PNG, or WebP).');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () =>
+        reject(new Error('Could not open that photo. Try a JPEG, PNG, or WebP image.'));
+      el.src = objectUrl;
+    });
+
+    if (!img.naturalWidth || !img.naturalHeight) {
+      throw new Error('Could not read image dimensions. Please try another photo.');
+    }
+
+    const maxEdge = Math.max(img.naturalWidth, img.naturalHeight);
+    const maxDimensions = [1200, 1000, 840, 680, 520];
+    const qualities = [0.78, 0.68, 0.56, 0.45];
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Your browser could not process this photo.');
+    }
+
+    for (const maxDim of maxDimensions) {
+      const scale = Math.min(1, maxDim / maxEdge);
+      const width = Math.max(1, Math.round(img.naturalWidth * scale));
+      const height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.width = width;
+      canvas.height = height;
+
+      ctx.fillStyle = '#0A0B0E';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      for (const quality of qualities) {
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (
+          dataUrl.length <= MAX_UPLOADED_TARGET_CHARS &&
+          SAFE_DATA_IMAGE_RE.test(dataUrl)
+        ) {
+          return dataUrl;
+        }
+      }
+    }
+
+    throw new Error('This photo is too detailed to save cleanly. Try cropping it or choosing another photo.');
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export function ArticleImagePlaceholder({
+  compact = false,
+  className = '',
+}: {
+  compact?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      data-keep-dark="true"
+      className={`w-full h-full flex flex-col items-center justify-center bg-[#0E1015] ${className}`}
+    >
+      <img
+        src="/assets/aistudio/IMG_3273_c3d594b9.webp"
+        alt=""
+        aria-hidden="true"
+        className={`${compact ? 'w-12 h-12' : 'w-20 h-20'} object-contain opacity-65 select-none`}
+      />
+      {!compact && (
+        <span className="font-display italic font-bold text-[10px] tracking-[0.16em] uppercase text-[#9AA3B2] mt-2">
+          Dallara Spec Series
+        </span>
+      )}
+    </div>
+  );
 }
 
 interface ArticleReaderModalProps {
@@ -28,7 +135,7 @@ export function ArticleReaderModal({
 
   useEffect(() => {
     setImgFailed(false);
-  }, [article?.id]);
+  }, [article?.id, article?.imageUrl]);
 
   useEffect(() => {
     if (!article) return;
@@ -42,9 +149,8 @@ export function ArticleReaderModal({
   if (!article) return null;
   const paragraphs = article.body.split('\n').filter((p) => p.trim().length > 0);
   const canDelete = isAdmin && article.authorId !== 'system' && Boolean(onDelete);
-  const heroSrc = imgFailed
-    ? LEAGUE_IMAGES[article.imageKey] || LEAGUE_IMAGES.paddock_launch
-    : resolveArticleImage(article);
+  const resolvedHero = resolveArticleImage(article);
+  const showHeroImage = Boolean(resolvedHero && !imgFailed);
 
   return (
     <div
@@ -55,7 +161,7 @@ export function ArticleReaderModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#13161D] border border-white/12 rounded-lg"
+        className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#13161D] border border-white/12 rounded-sm"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-6 sm:px-8 pt-5 pb-4 flex items-center justify-between border-b border-white/8 sticky top-0 bg-[#13161D] z-10">
@@ -74,19 +180,23 @@ export function ArticleReaderModal({
             type="button"
             onClick={onClose}
             aria-label="Close article"
-            className="p-2 text-[#9AA3B2] hover:text-white rounded-md cursor-pointer"
+            className="p-2 text-[#9AA3B2] hover:text-white rounded-sm cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="w-full aspect-[16/8] bg-[#0A0B0E] overflow-hidden border-b border-white/10">
-          <img
-            src={heroSrc}
-            alt={article.title}
-            onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover"
-          />
+          {showHeroImage ? (
+            <img
+              src={resolvedHero!}
+              alt={article.title}
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <ArticleImagePlaceholder />
+          )}
         </div>
 
         <div className="p-6 sm:p-8 max-w-2xl mx-auto">
@@ -110,7 +220,7 @@ export function ArticleReaderModal({
                   await onDelete?.(article.id);
                   onClose();
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#FF6B00] border border-[#FF6B00]/30 rounded-md hover:bg-[#FF6B00]/10 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#FF6B00] border border-[#FF6B00]/30 rounded-sm hover:bg-[#FF6B00]/10 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete Article
@@ -149,12 +259,16 @@ export function ArticleComposerModal({
   onClose,
   onPublish,
 }: ArticleComposerModalProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [title, setTitle] = useState('');
   const [excerpt, setExcerpt] = useState('');
   const [body, setBody] = useState('');
   const [category, setCategory] = useState<NewsCategory>('Team News');
-  const [imageKey, setImageKey] = useState<ImageKey>('paddock_launch');
-  const [imageUrl, setImageUrl] = useState('');
+  const [uploadedPhotoDataUrl, setUploadedPhotoDataUrl] = useState('');
+  const [uploadedPhotoName, setUploadedPhotoName] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [previewFailed, setPreviewFailed] = useState(false);
   const [authorName, setAuthorName] = useState(defaultAuthor);
   const [featured, setFeatured] = useState(false);
@@ -165,6 +279,8 @@ export function ArticleComposerModal({
     if (open) {
       setAuthorName(defaultAuthor || 'Race Direction');
       setPreviewFailed(false);
+      setIsDraggingPhoto(false);
+      setUploadError('');
       setError('');
     }
   }, [open, defaultAuthor]);
@@ -180,17 +296,64 @@ export function ArticleComposerModal({
 
   if (!open) return null;
 
-  const trimmedUrl = imageUrl.trim();
-  const hasValidHttpsUrl =
-    trimmedUrl.length === 0 || trimmedUrl.startsWith('https://');
+  const finalImageUrl = uploadedPhotoDataUrl;
   const previewSrc =
-    trimmedUrl && hasValidHttpsUrl && !previewFailed
-      ? trimmedUrl
-      : LEAGUE_IMAGES[imageKey];
+    uploadedPhotoDataUrl && !previewFailed ? uploadedPhotoDataUrl : null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const processSelectedPhoto = async (file: File) => {
+    setUploadError('');
+    setError('');
+    setUploadingPhoto(true);
+    try {
+      const dataUrl = await compressArticlePhoto(file);
+      setUploadedPhotoDataUrl(dataUrl);
+      setUploadedPhotoName(file.name);
+      setPreviewFailed(false);
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : 'Could not load that photo. Please try another file.'
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processSelectedPhoto(file);
+    e.target.value = '';
+  };
+
+  const handlePhotoDrop = async (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingPhoto(false);
+    if (uploadingPhoto) return;
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    await processSelectedPhoto(file);
+  };
+
+  const handleRemovePhoto = () => {
+    setUploadedPhotoDataUrl('');
+    setUploadedPhotoName('');
+    setUploadError('');
+    setPreviewFailed(false);
+    setIsDraggingPhoto(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    if (uploadingPhoto) {
+      setError('Please wait for your photo to finish preparing.');
+      return;
+    }
     if (title.trim().length < 4) {
       setError('Headline must be at least 4 characters.');
       return;
@@ -203,8 +366,8 @@ export function ArticleComposerModal({
       setError('Article body must be at least 20 characters.');
       return;
     }
-    if (!hasValidHttpsUrl || trimmedUrl.length > 500) {
-      setError('Photo URL must start with https:// and be under 500 characters.');
+    if (finalImageUrl && !isSafeArticleImageUrl(finalImageUrl)) {
+      setError('Please upload a valid JPEG, PNG, or WebP photo.');
       return;
     }
     const cleanAuthor = authorName.trim() || 'Race Direction';
@@ -233,8 +396,8 @@ export function ArticleComposerModal({
         body: body.trim(),
         category,
         authorName: cleanAuthor,
-        imageKey,
-        ...(trimmedUrl ? { imageUrl: trimmedUrl } : {}),
+        imageKey: DEFAULT_IMAGE_KEY,
+        ...(finalImageUrl ? { imageUrl: finalImageUrl } : {}),
         status: 'published',
         featured,
         readMinutes: Math.max(
@@ -246,8 +409,16 @@ export function ArticleComposerModal({
       setTitle('');
       setExcerpt('');
       setBody('');
-      setImageUrl('');
+      setCategory('Team News');
+      setUploadedPhotoDataUrl('');
+      setUploadedPhotoName('');
+      setIsDraggingPhoto(false);
+      setUploadError('');
+      setPreviewFailed(false);
       setFeatured(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       onClose();
     } catch {
       setError('Unable to publish article. Check your editor permissions and try again.');
@@ -266,7 +437,7 @@ export function ArticleComposerModal({
     >
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#13161D] border border-white/12 rounded-lg p-6 space-y-6"
+        className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#13161D] border border-white/12 rounded-sm p-6 space-y-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-white/10 pb-3.5 gap-3">
@@ -288,7 +459,7 @@ export function ArticleComposerModal({
           </button>
         </div>
 
-        {/* Cover Photo Picker */}
+        {/* Cover Photo Upload */}
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <ImageIcon className="w-4 h-4 text-[#FF6B00]" />
@@ -298,75 +469,95 @@ export function ArticleComposerModal({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
-            <div className="sm:col-span-5 aspect-[16/10] bg-[#0A0B0E] border border-white/12 rounded-md overflow-hidden">
-              <img
-                src={previewSrc}
-                alt="Cover preview"
-                onError={() => setPreviewFailed(true)}
-                className="w-full h-full object-cover"
-              />
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label={uploadedPhotoDataUrl ? 'Change cover photo' : 'Upload cover photo from phone or device'}
+              onClick={() => {
+                if (!uploadingPhoto) fileInputRef.current?.click();
+              }}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !uploadingPhoto) {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (!isDraggingPhoto) setIsDraggingPhoto(true);
+              }}
+              onDragLeave={() => setIsDraggingPhoto(false)}
+              onDrop={handlePhotoDrop}
+              className={`sm:col-span-5 aspect-[16/10] bg-[#0A0B0E] border rounded-sm overflow-hidden cursor-pointer transition-colors ${
+                isDraggingPhoto
+                  ? 'border-[#FF6B00]'
+                  : 'border-white/12 hover:border-[#FF6B00]/60'
+              }`}
+            >
+              {previewSrc ? (
+                <img
+                  src={previewSrc}
+                  alt="Cover preview"
+                  onError={() => setPreviewFailed(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <ArticleImagePlaceholder compact />
+              )}
             </div>
 
             <div className="sm:col-span-7 space-y-3">
-              <div>
-                <label
-                  htmlFor="article-image-url"
-                  className="block text-xs text-[#9AA3B2] mb-1"
+              <input
+                ref={fileInputRef}
+                id="article-photo-upload"
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                className="sr-only"
+              />
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={uploadingPhoto}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FF6B00] hover:bg-[#E05E00] disabled:opacity-60 text-white font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm transition-colors cursor-pointer"
                 >
-                  Paste Photo Link (https:// — optional)
-                </label>
-                <input
-                  id="article-image-url"
-                  type="text"
-                  maxLength={500}
-                  value={imageUrl}
-                  onChange={(e) => {
-                    setImageUrl(e.target.value);
-                    setPreviewFailed(false);
-                  }}
-                  placeholder="https://example.com/race-photo.jpg"
-                  className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA] placeholder:text-[#6B7485]"
-                />
-                {!hasValidHttpsUrl && (
-                  <p className="text-[11px] text-[#FF6B00] mt-1">
-                    Please enter a link starting with https://
-                  </p>
+                  <Upload className="w-4 h-4" />
+                  {uploadingPhoto
+                    ? 'Preparing Photo…'
+                    : uploadedPhotoDataUrl
+                      ? 'Change Photo'
+                      : 'Upload Photo from Phone'}
+                </button>
+
+                {uploadedPhotoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-[#0B0D11] border border-white/15 hover:border-[#FF6B00]/60 text-xs font-semibold text-[#D1D7E0] rounded-sm transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Remove Photo
+                  </button>
                 )}
               </div>
 
-              <div>
-                <p className="text-xs text-[#9AA3B2] mb-1.5">
-                  Or choose an official paddock photo:
+              <p className="text-[11px] text-[#9AA3B2] leading-relaxed">
+                Tap to pick a photo from your phone gallery, camera, or files (JPEG, PNG, or WebP). Images are resized automatically so articles load quickly.
+              </p>
+
+              {uploadedPhotoDataUrl && uploadedPhotoName && (
+                <p className="text-[11px] text-[#D1D7E0] truncate">
+                  Selected: <span className="font-medium">{uploadedPhotoName}</span>
                 </p>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {LEAGUE_IMAGE_OPTIONS.map((opt) => {
-                    const active = !trimmedUrl && imageKey === opt.key;
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => {
-                          setImageKey(opt.key);
-                          setImageUrl('');
-                          setPreviewFailed(false);
-                        }}
-                        title={opt.label}
-                        className={`relative aspect-[4/3] rounded-sm overflow-hidden border-2 transition-colors cursor-pointer ${
-                          active
-                            ? 'border-[#FF6B00]'
-                            : 'border-white/10 hover:border-white/35'
-                        }`}
-                      >
-                        <img
-                          src={LEAGUE_IMAGES[opt.key]}
-                          alt={opt.label}
-                          className="w-full h-full object-cover"
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              )}
+
+              {uploadError && (
+                <p className="text-[11px] text-[#FF6B00]" role="alert">
+                  {uploadError}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -391,7 +582,7 @@ export function ArticleComposerModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Write a clear headline for the paddock"
-              className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
+              className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-sm text-sm text-[#F5F7FA]"
             />
           </div>
 
@@ -407,7 +598,7 @@ export function ArticleComposerModal({
                 id="article-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as NewsCategory)}
-                className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
+                className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-sm text-sm text-[#F5F7FA]"
               >
                 <option value="Weekend Preview">Weekend Preview</option>
                 <option value="Race Report">Race Report</option>
@@ -429,7 +620,7 @@ export function ArticleComposerModal({
                 maxLength={60}
                 value={authorName}
                 onChange={(e) => setAuthorName(e.target.value)}
-                className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
+                className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-sm text-sm text-[#F5F7FA]"
               />
             </div>
           </div>
@@ -448,7 +639,7 @@ export function ArticleComposerModal({
               value={excerpt}
               onChange={(e) => setExcerpt(e.target.value)}
               placeholder="Write a concise summary for readers"
-              className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
+              className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-sm text-sm text-[#F5F7FA]"
             />
           </div>
 
@@ -465,8 +656,8 @@ export function ArticleComposerModal({
               maxLength={5000}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Write the full paddock report, race recap, or announcement..."
-              className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
+              placeholder="Write the full paddock report, race recap, or announcement…"
+              className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-sm text-sm text-[#F5F7FA]"
             />
           </div>
 
@@ -486,13 +677,17 @@ export function ArticleComposerModal({
           <p className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#9AA3B2]">
             Public Card Preview
           </p>
-          <div className="border border-white/12 bg-[#0A0B0E] rounded-md overflow-hidden flex flex-col sm:flex-row">
+          <div className="border border-white/12 bg-[#0A0B0E] rounded-sm overflow-hidden flex flex-col sm:flex-row">
             <div className="sm:w-44 aspect-[16/10] sm:aspect-auto bg-[#12141A] shrink-0 overflow-hidden">
-              <img
-                src={previewSrc}
-                alt="Preview thumbnail"
-                className="w-full h-full object-cover"
-              />
+              {previewSrc ? (
+                <img
+                  src={previewSrc}
+                  alt="Preview thumbnail"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <ArticleImagePlaceholder compact />
+              )}
             </div>
             <div className="p-4 min-w-0 flex-1 space-y-1.5">
               <p className="text-[11px] font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
@@ -524,10 +719,10 @@ export function ArticleComposerModal({
           </button>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || uploadingPhoto}
             className="px-6 py-2.5 bg-[#FF6B00] text-white font-display italic font-bold text-sm tracking-[0.06em] uppercase rounded-sm hover:bg-[#E05E00] disabled:opacity-60 cursor-pointer"
           >
-            {saving ? 'Publishing...' : 'Publish Publicly'}
+            {saving ? 'Publishing…' : 'Publish Publicly'}
           </button>
         </div>
       </form>

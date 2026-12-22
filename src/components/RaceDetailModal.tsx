@@ -1,15 +1,17 @@
 import { ArrowDown, ArrowUp, CalendarPlus, Download, Plus, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { DRIVERS, getDriverById, getTeamById } from '../data/leagueData';
+import { useEffect, useRef, useState } from 'react';
+import { DRIVERS, TEAMS } from '../data/leagueData';
 import {
   buildCalendarIcs,
   downloadIcsFile,
   getGoogleCalendarUrl,
 } from '../lib/calendar';
 import { RACE_POINTS, SPRINT_POINTS } from '../lib/scoring';
-import { RaceResult, RaceRound } from '../types/league';
+import { Driver, RaceResult, RaceRound, Team } from '../types/league';
 
 interface RaceDetailModalProps {
+  teams?: Team[];
+  drivers?: Driver[];
   round: RaceRound | null;
   result?: RaceResult;
   isAdmin: boolean;
@@ -27,12 +29,17 @@ interface RaceDetailModalProps {
 }
 
 export function RaceDetailModal({
+  teams = TEAMS,
+  drivers = DRIVERS,
   round,
   result,
   isAdmin,
   onClose,
   onSaveResult,
 }: RaceDetailModalProps) {
+  const findDriver = (id: string) => drivers.find((d) => d.id === id);
+  const findTeam = (id: string) => teams.find((t) => t.id === id);
+
   const [editing, setEditing] = useState(false);
   const [raceOrder, setRaceOrder] = useState<string[]>([]);
   const [sprintOrder, setSprintOrder] = useState<string[]>([]);
@@ -40,13 +47,23 @@ export function RaceDetailModal({
   const [fastestLapDriverId, setFastestLapDriverId] = useState('');
   const [fastestLapTime, setFastestLapTime] = useState('');
   const [published, setPublished] = useState(true);
-  const [addRaceDriver, setAddRaceDriver] = useState(DRIVERS[0].id);
-  const [addSprintDriver, setAddSprintDriver] = useState(DRIVERS[0].id);
+  const [addRaceDriver, setAddRaceDriver] = useState(drivers[0]?.id || '');
+  const [addSprintDriver, setAddSprintDriver] = useState(drivers[0]?.id || '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const prevRoundIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    setEditing(false);
+    const nextRoundId = round?.id ?? null;
+    const roundChanged = prevRoundIdRef.current !== nextRoundId;
+    prevRoundIdRef.current = nextRoundId;
+
+    if (!roundChanged && editing) return;
+
+    if (roundChanged) {
+      setEditing(false);
+    }
     setError('');
     const nextRace = result?.raceOrder || [];
     const nextSprint = result?.sprintOrder || [];
@@ -56,8 +73,9 @@ export function RaceDetailModal({
     setFastestLapDriverId(result?.fastestLapDriverId || '');
     setFastestLapTime(result?.fastestLapTime || '');
     setPublished(result?.published ?? true);
-    setAddRaceDriver(DRIVERS.find((d) => !nextRace.includes(d.id))?.id || '');
-    setAddSprintDriver(DRIVERS.find((d) => !nextSprint.includes(d.id))?.id || '');
+    setAddRaceDriver(drivers.find((d) => !nextRace.includes(d.id))?.id || '');
+    setAddSprintDriver(drivers.find((d) => !nextSprint.includes(d.id))?.id || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round?.id, result]);
 
   useEffect(() => {
@@ -145,6 +163,7 @@ export function RaceDetailModal({
                   d={round.trackPathSvg}
                   stroke="#FF6B00"
                   strokeWidth="2.8"
+                  strokeLinecap="round"
                   strokeLinejoin="round"
                 />
               </svg>
@@ -236,8 +255,8 @@ export function RaceDetailModal({
                     setFastestLapDriverId(result?.fastestLapDriverId || '');
                     setFastestLapTime(result?.fastestLapTime || '');
                     setPublished(result?.published ?? true);
-                    setAddRaceDriver(DRIVERS.find((d) => !nextRace.includes(d.id))?.id || '');
-                    setAddSprintDriver(DRIVERS.find((d) => !nextSprint.includes(d.id))?.id || '');
+                    setAddRaceDriver(drivers.find((d) => !nextRace.includes(d.id))?.id || '');
+                    setAddSprintDriver(drivers.find((d) => !nextSprint.includes(d.id))?.id || '');
                     setError('');
                   }
                   setEditing((v) => !v);
@@ -263,7 +282,7 @@ export function RaceDetailModal({
                     className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
                   >
                     <option value="">None</option>
-                    {DRIVERS.map((d) => (
+                    {drivers.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name}
                       </option>
@@ -280,7 +299,7 @@ export function RaceDetailModal({
                     className="w-full px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA]"
                   >
                     <option value="">None</option>
-                    {DRIVERS.map((d) => (
+                    {drivers.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name}
                       </option>
@@ -311,13 +330,13 @@ export function RaceDetailModal({
                   <select
                     value={addRaceDriver}
                     onChange={(e) => setAddRaceDriver(e.target.value)}
-                    disabled={DRIVERS.every((d) => raceOrder.includes(d.id))}
+                    disabled={drivers.every((d) => raceOrder.includes(d.id))}
                     className="flex-1 px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA] disabled:opacity-50"
                   >
-                    {DRIVERS.filter((d) => !raceOrder.includes(d.id)).map(
+                    {drivers.filter((d) => !raceOrder.includes(d.id)).map(
                       (d) => (
                         <option key={d.id} value={d.id}>
-                          {d.name} ({getTeamById(d.teamId)?.shortName})
+                          {d.name} ({findTeam(d.teamId)?.shortName})
                         </option>
                       )
                     )}
@@ -329,7 +348,7 @@ export function RaceDetailModal({
                       if (addRaceDriver && !raceOrder.includes(addRaceDriver)) {
                         const next = [...raceOrder, addRaceDriver];
                         setRaceOrder(next);
-                        const remaining = DRIVERS.find(
+                        const remaining = drivers.find(
                           (d) => !next.includes(d.id)
                         );
                         setAddRaceDriver(remaining?.id || '');
@@ -342,7 +361,7 @@ export function RaceDetailModal({
                 </div>
                 <div className="divide-y divide-white/8 border border-white/8 rounded-md">
                   {raceOrder.map((dId, idx) => {
-                    const d = getDriverById(dId);
+                    const d = findDriver(dId);
                     return (
                       <div
                         key={dId}
@@ -410,13 +429,13 @@ export function RaceDetailModal({
                     <select
                       value={addSprintDriver}
                       onChange={(e) => setAddSprintDriver(e.target.value)}
-                      disabled={DRIVERS.every((d) => sprintOrder.includes(d.id))}
+                      disabled={drivers.every((d) => sprintOrder.includes(d.id))}
                       className="flex-1 px-3 py-2 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA] disabled:opacity-50"
                     >
-                      {DRIVERS.filter((d) => !sprintOrder.includes(d.id)).map(
+                      {drivers.filter((d) => !sprintOrder.includes(d.id)).map(
                         (d) => (
                           <option key={d.id} value={d.id}>
-                            {d.name} ({getTeamById(d.teamId)?.shortName})
+                            {d.name} ({findTeam(d.teamId)?.shortName})
                           </option>
                         )
                       )}
@@ -428,7 +447,7 @@ export function RaceDetailModal({
                         if (addSprintDriver && !sprintOrder.includes(addSprintDriver)) {
                           const next = [...sprintOrder, addSprintDriver];
                           setSprintOrder(next);
-                          const remaining = DRIVERS.find(
+                          const remaining = drivers.find(
                             (d) => !next.includes(d.id)
                           );
                           setAddSprintDriver(remaining?.id || '');
@@ -441,7 +460,7 @@ export function RaceDetailModal({
                   </div>
                   <div className="divide-y divide-white/8 border border-white/8 rounded-md">
                     {sprintOrder.map((dId, idx) => {
-                      const d = getDriverById(dId);
+                      const d = findDriver(dId);
                       return (
                         <div
                           key={dId}
@@ -518,7 +537,7 @@ export function RaceDetailModal({
                 onClick={save}
                 className="w-full py-3 bg-[#FF6B00] text-white text-sm font-semibold rounded-md hover:bg-[#E05E00] disabled:opacity-60 cursor-pointer"
               >
-                {saving ? 'Saving...' : 'Save Official Classification'}
+                {saving ? 'Saving…' : 'Save Official Classification'}
               </button>
             </div>
           ) : (
@@ -538,13 +557,13 @@ export function RaceDetailModal({
                           : 'Pole Position'}
                       </p>
                       <p className="font-display italic font-bold text-xl uppercase text-[#F5F7FA]">
-                        {getDriverById(result.poleDriverId)?.name || '—'}
+                        {findDriver(result.poleDriverId)?.name || '—'}
                       </p>
                     </div>
                     <div className="p-4 bg-[#0A0B0E] border border-white/10 rounded-sm">
                       <p className="text-xs text-[#9AA3B2] mb-1">Fastest Lap</p>
                       <p className="font-display italic font-bold text-xl uppercase text-[#F5F7FA]">
-                        {getDriverById(result.fastestLapDriverId)?.name || '—'}
+                        {findDriver(result.fastestLapDriverId)?.name || '—'}
                         {result.fastestLapTime ? (
                           <span className="font-mono-num text-xs text-[#9AA3B2] ml-2 not-italic font-normal">
                             {result.fastestLapTime}
@@ -561,8 +580,8 @@ export function RaceDetailModal({
                       </h3>
                       <div className="border border-white/10 rounded-sm divide-y divide-white/8">
                         {result.raceOrder.map((dId, idx) => {
-                          const d = getDriverById(dId);
-                          const t = d ? getTeamById(d.teamId) : undefined;
+                          const d = findDriver(dId);
+                          const t = d ? findTeam(d.teamId) : undefined;
                           const pts =
                             idx < RACE_POINTS.length ? RACE_POINTS[idx] : 0;
                           return (
@@ -608,8 +627,8 @@ export function RaceDetailModal({
                         </h3>
                         <div className="border border-white/10 rounded-sm divide-y divide-white/8">
                           {result.qualifyingOrder.map((dId, idx) => {
-                            const d = getDriverById(dId);
-                            const t = d ? getTeamById(d.teamId) : undefined;
+                            const d = findDriver(dId);
+                            const t = d ? findTeam(d.teamId) : undefined;
                             return (
                               <div
                                 key={dId}
@@ -649,8 +668,8 @@ export function RaceDetailModal({
                       </h3>
                       <div className="border border-white/10 rounded-sm divide-y divide-white/8">
                         {result.sprintOrder.map((dId, idx) => {
-                          const d = getDriverById(dId);
-                          const t = d ? getTeamById(d.teamId) : undefined;
+                          const d = findDriver(dId);
+                          const t = d ? findTeam(d.teamId) : undefined;
                           const pts =
                             idx < SPRINT_POINTS.length ? SPRINT_POINTS[idx] : 0;
                           return (
@@ -697,8 +716,8 @@ export function RaceDetailModal({
                         </h3>
                         <div className="border border-white/10 rounded-sm divide-y divide-white/8">
                           {result.sprintQualifyingOrder.map((dId, idx) => {
-                            const d = getDriverById(dId);
-                            const t = d ? getTeamById(d.teamId) : undefined;
+                            const d = findDriver(dId);
+                            const t = d ? findTeam(d.teamId) : undefined;
                             return (
                               <div
                                 key={dId}

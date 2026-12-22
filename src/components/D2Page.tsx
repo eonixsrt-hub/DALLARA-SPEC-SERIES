@@ -1,11 +1,12 @@
 import { User } from 'firebase/auth';
-import { ArrowLeft, BookOpen, CalendarPlus, Check, Copy, Download, Star, Trophy } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarPlus, Check, Copy, Download, Pencil, Star, Trophy } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   D2_CALENDAR,
   D2_DRIVERS,
   D2_RACE_TIME_LABEL,
   D2_TEAMS,
+  D2Driver,
   D2Round,
   D2Team,
 } from '../data/d2Data';
@@ -17,13 +18,32 @@ import {
   getD2GoogleCalendarUrl,
   getWebcalUrl,
 } from '../lib/calendar';
-import { computeD2Standings, getCountdownText, getNextRoundIndex } from '../lib/scoring';
-import { FantasyTeam, PageRoute, RaceResult } from '../types/league';
+import {
+  computeD2Standings,
+  computeDynamicFantasyPrices,
+  getCountdownText,
+  getNextRoundIndex,
+} from '../lib/scoring';
+import {
+  DotdVote,
+  FantasyTeam,
+  PageRoute,
+  RaceResult,
+  SeasonArchive,
+  TierMode,
+} from '../types/league';
 import { D2FantasySection } from './D2FantasySection';
 import { D2RaceResultModal } from './D2RaceResultModal';
+import { DriverOfTheDayBox } from './DriverOfTheDayBox';
+import { HeadToHeadSection, SeasonArchiveSection } from './HeadToHeadArchiveSection';
 import { PageBanner } from './PageBanner';
 
+export type D2Tab = 'overview' | 'calendar' | 'teams' | 'standings' | 'fantasy' | 'h2h' | 'archive';
+
 interface D2PageProps {
+  d2Teams?: D2Team[];
+  d2Drivers?: D2Driver[];
+  onOpenTeamEditor?: () => void;
   onSwitchToD1: () => void;
   onNavigate: (page: PageRoute) => void;
   user: User | null;
@@ -31,6 +51,40 @@ interface D2PageProps {
   d2Results: RaceResult[];
   d2MySquad: FantasyTeam | null;
   d2Leaderboard: FantasyTeam[];
+  dotdVotes?: DotdVote[];
+  archives?: SeasonArchive[];
+  requestedTab?: D2Tab | null;
+  onClearRequestedTab?: () => void;
+  initialH2HDriverId?: string | null;
+  onVoteDotd?: (roundId: string, driverId: string) => Promise<void>;
+  onSaveArchive?: (payload: {
+    id: string;
+    tier: TierMode;
+    seasonLabel: string;
+    yearLabel: string;
+    roundsCompleted: number;
+    notes: string;
+    topDrivers: {
+      driverId: string;
+      name: string;
+      teamName: string;
+      points: number;
+      wins: number;
+      podiums: number;
+      poles: number;
+    }[];
+    topConstructors: {
+      teamId: string;
+      name: string;
+      points: number;
+      wins: number;
+      podiums: number;
+      poles: number;
+    }[];
+  }) => Promise<void>;
+  onDeleteArchive?: (archiveId: string) => Promise<void>;
+  onOpenDriver?: (driverId: string) => void;
+  onOpenTeam?: (teamId: string) => void;
   onSignIn: () => void;
   onSaveD2Result: (payload: {
     roundId: string;
@@ -55,14 +109,14 @@ interface D2PageProps {
   onToggleFollow: (driverId: string) => void;
 }
 
-type D2Tab = 'overview' | 'calendar' | 'teams' | 'standings' | 'fantasy';
-
 const D2_TABS: { id: D2Tab; label: string }[] = [
   { id: 'overview', label: 'OVERVIEW' },
   { id: 'calendar', label: 'CALENDAR (8)' },
   { id: 'teams', label: 'TEAMS & DRIVERS' },
   { id: 'standings', label: 'STANDINGS' },
   { id: 'fantasy', label: 'FANTASY' },
+  { id: 'h2h', label: 'H2H' },
+  { id: 'archive', label: 'ARCHIVE' },
 ];
 
 function D2TeamBadge({ team, size = 'md' }: { team: D2Team; size?: 'xs' | 'sm' | 'md' }) {
@@ -101,6 +155,9 @@ function D2TeamBadge({ team, size = 'md' }: { team: D2Team; size?: 'xs' | 'sm' |
 }
 
 export function D2Page({
+  d2Teams = D2_TEAMS,
+  d2Drivers = D2_DRIVERS,
+  onOpenTeamEditor,
   onSwitchToD1,
   onNavigate,
   user,
@@ -108,6 +165,16 @@ export function D2Page({
   d2Results,
   d2MySquad,
   d2Leaderboard,
+  dotdVotes = [],
+  archives = [],
+  requestedTab = null,
+  onClearRequestedTab,
+  initialH2HDriverId = null,
+  onVoteDotd,
+  onSaveArchive,
+  onDeleteArchive,
+  onOpenDriver,
+  onOpenTeam,
   onSignIn,
   onSaveD2Result,
   onSaveD2Squad,
@@ -122,6 +189,13 @@ export function D2Page({
   const copiedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (requestedTab) {
+      setTab(requestedTab);
+      onClearRequestedTab?.();
+    }
+  }, [requestedTab, onClearRequestedTab]);
+
+  useEffect(() => {
     return () => {
       if (copiedTimerRef.current !== null) {
         window.clearTimeout(copiedTimerRef.current);
@@ -129,7 +203,14 @@ export function D2Page({
     };
   }, []);
 
-  const d2Standings = useMemo(() => computeD2Standings(d2Results), [d2Results]);
+  const d2Standings = useMemo(
+    () => computeD2Standings(d2Results, d2Teams, d2Drivers),
+    [d2Results, d2Teams, d2Drivers]
+  );
+  const d2Prices = useMemo(
+    () => computeDynamicFantasyPrices(d2Results, d2Drivers, d2Teams, D2_CALENDAR),
+    [d2Results, d2Drivers, d2Teams]
+  );
   const d2ResultsByRound = useMemo(() => {
     const map: Record<string, RaceResult> = {};
     for (const r of d2Results) {
@@ -144,6 +225,10 @@ export function D2Page({
   const todayISO = new Date().toISOString().slice(0, 10);
   const isRaceDay = nextRound.dateISO === todayISO;
   const countdown = getCountdownText(nextRound.dateISO);
+  const latestCompletedRound = [...D2_CALENDAR]
+    .reverse()
+    .find((r) => Boolean(d2ResultsByRound[r.id]?.published && d2ResultsByRound[r.id].raceOrder.length > 0));
+  const dotdRound = isRaceDay ? nextRound : latestCompletedRound || nextRound;
 
   const handleCopyFeedUrl = async () => {
     const url = getCalendarFeedUrl(D2_CALENDAR_FEED_PATH);
@@ -181,7 +266,7 @@ export function D2Page({
       <PageBanner
         kicker="Dallara Spec Series · Tier 2"
         title="Dallara 2"
-        subtitle="6 teams, 12 drivers, and 8 rounds from Suzuka to Yas Marina for drivers below rating B."
+        subtitle={`${d2Teams.length} ${d2Teams.length === 1 ? 'team' : 'teams'}, ${d2Drivers.length} ${d2Drivers.length === 1 ? 'driver' : 'drivers'}, and 8 rounds from Suzuka to Yas Marina for drivers below rating B.`}
         rightSlot={
           <div className="flex flex-wrap items-center gap-1 p-1 bg-[#0A0B0E]/85 border border-white/12 rounded-sm">
             {D2_TABS.map((item) => (
@@ -206,7 +291,7 @@ export function D2Page({
         {/* OVERVIEW */}
         {tab === 'overview' && (
           <>
-            <section className="f1-panel-bg border border-white/12 rounded-md p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <section className="f1-panel-bg border border-white/12 rounded-sm p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="min-w-0 max-w-3xl">
                 <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#FF6B00] mb-2">
                   {nextRound.roundNumber === 1 ? 'Season 1 Opener' : 'Next Race'} · Round{' '}
@@ -266,7 +351,7 @@ export function D2Page({
                 </div>
                 <svg
                   viewBox="0 0 100 80"
-                  className="w-36 h-20 self-center lg:self-end opacity-85"
+                  className="w-36 h-24 self-center lg:self-end opacity-90"
                   fill="none"
                   aria-hidden="true"
                 >
@@ -274,23 +359,49 @@ export function D2Page({
                     d={nextRound.trackPathSvg}
                     stroke="#FF6B00"
                     strokeWidth="2.8"
+                    strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </svg>
               </div>
             </section>
 
+            {/* Compact DSS2 Driver of the Day Voting Strip */}
+            {onVoteDotd && (
+              <DriverOfTheDayBox
+                tier="d2"
+                roundId={dotdRound.id}
+                roundNumber={dotdRound.roundNumber}
+                circuitName={dotdRound.circuit}
+                drivers={d2Drivers.map((d) => {
+                  const tm = d2Teams.find((tItem) => tItem.id === d.teamId);
+                  return {
+                    id: d.id,
+                    name: d.name,
+                    number: d.number,
+                    teamName: tm?.name || 'DSS2 Team',
+                    primaryColor: tm?.primaryColor || '#FF6B00',
+                  };
+                })}
+                votes={dotdVotes}
+                user={user}
+                onSignIn={onSignIn}
+                onVoteDotd={onVoteDotd}
+                onOpenDriver={onOpenDriver}
+              />
+            )}
+
             {/* Quick Stats */}
             <section className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[
                 { label: 'Rounds', value: `${D2_CALENDAR.length}` },
-                { label: 'Teams', value: `${D2_TEAMS.length}` },
-                { label: 'Drivers', value: `${D2_DRIVERS.length}` },
+                { label: 'Teams', value: `${d2Teams.length}` },
+                { label: 'Drivers', value: `${d2Drivers.length}` },
                 { label: 'Classified', value: `${completedCount} / ${D2_CALENDAR.length}` },
               ].map((stat) => (
                 <div
                   key={stat.label}
-                  className="border border-white/10 bg-[#12141A] rounded-md px-5 py-4"
+                  className="border border-white/10 bg-[#12141A] rounded-sm px-5 py-4"
                 >
                   <p className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#9AA3B2]">
                     {stat.label}
@@ -317,14 +428,14 @@ export function D2Page({
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {D2_TEAMS.map((team) => {
-                  const members = D2_DRIVERS.filter((d) => d.teamId === team.id);
+                {d2Teams.map((team) => {
+                  const members = d2Drivers.filter((d) => d.teamId === team.id);
                   return (
                     <button
                       key={team.id}
                       type="button"
                       onClick={() => setTab('teams')}
-                      className="text-left border border-white/10 bg-[#12141A] rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors cursor-pointer"
+                      className="text-left border border-white/10 bg-[#12141A] rounded-sm overflow-hidden hover:border-[#FF6B00]/60 transition-colors cursor-pointer"
                     >
                       <div
                         className="h-1.5"
@@ -464,7 +575,7 @@ export function D2Page({
                       </div>
                       <svg
                         viewBox="0 0 100 80"
-                        className="w-24 h-16 shrink-0"
+                        className="w-28 h-20 shrink-0"
                         fill="none"
                         aria-hidden="true"
                       >
@@ -472,7 +583,8 @@ export function D2Page({
                           d={round.trackPathSvg}
                           stroke="#F5F7FA"
                           strokeOpacity="0.85"
-                          strokeWidth="2.8"
+                          strokeWidth="2.6"
+                          strokeLinecap="round"
                           strokeLinejoin="round"
                         />
                       </svg>
@@ -507,18 +619,30 @@ export function D2Page({
         {/* TEAMS & DRIVERS */}
         {tab === 'teams' && (
           <section className="space-y-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA]">
-                DSS2 Teams &amp; Academy Roster
-              </h2>
-              <span className="text-xs text-[#9AA3B2]">
-                {D2_TEAMS.length} teams · {D2_DRIVERS.length} drivers · Star drivers to follow them
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA]">
+                  DSS2 Teams &amp; Academy Roster
+                </h2>
+                <span className="text-xs text-[#9AA3B2]">
+                  {d2Teams.length} {d2Teams.length === 1 ? 'team' : 'teams'} · {d2Drivers.length} {d2Drivers.length === 1 ? 'driver' : 'drivers'} · Star drivers to follow them
+                </span>
+              </div>
+              {isAdmin && onOpenTeamEditor && (
+                <button
+                  type="button"
+                  onClick={onOpenTeamEditor}
+                  className="px-3.5 py-2 bg-[#161820] hover:bg-[#1E222D] border border-[#FF6B00]/60 text-[#F5F7FA] font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-[#FF6B00]" />
+                  Edit DSS2 Teams
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {D2_TEAMS.map((team) => {
-                const members = D2_DRIVERS.filter((d) => d.teamId === team.id);
+              {d2Teams.map((team) => {
+                const members = d2Drivers.filter((d) => d.teamId === team.id);
                 return (
                   <div
                     key={team.id}
@@ -533,9 +657,19 @@ export function D2Page({
                         <div className="flex items-center gap-3.5 min-w-0">
                           <D2TeamBadge team={team} size="md" />
                           <div className="min-w-0">
-                            <h3 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA] truncate">
-                              {team.name}
-                            </h3>
+                            {onOpenTeam ? (
+                              <button
+                                type="button"
+                                onClick={() => onOpenTeam(team.id)}
+                                className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA] hover:text-[#FF6B00] transition-colors truncate block text-left cursor-pointer"
+                              >
+                                {team.name}
+                              </button>
+                            ) : (
+                              <h3 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA] truncate">
+                                {team.name}
+                              </h3>
+                            )}
                             <p className="text-xs text-[#9AA3B2]">
                               {team.type} ·{' '}
                               <span className="font-mono-num">
@@ -559,9 +693,19 @@ export function D2Page({
                                   {driver.number === 'TBC' ? '—' : driver.number}
                                 </span>
                                 <div className="min-w-0">
-                                  <p className="font-semibold text-[#F5F7FA] truncate">
-                                    {driver.name}
-                                  </p>
+                                  {onOpenDriver ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenDriver(driver.id)}
+                                      className="font-semibold text-[#F5F7FA] hover:text-[#FF6B00] transition-colors truncate block text-left cursor-pointer"
+                                    >
+                                      {driver.name}
+                                    </button>
+                                  ) : (
+                                    <p className="font-semibold text-[#F5F7FA] truncate">
+                                      {driver.name}
+                                    </p>
+                                  )}
                                   <p className="text-[11px] text-[#9AA3B2]">
                                     {driver.role} ·{' '}
                                     <span className="font-mono-num">
@@ -671,9 +815,19 @@ export function D2Page({
                                   }`}
                                 />
                               </button>
-                              <span className="font-semibold text-[#F5F7FA]">
-                                {row.driver.name}
-                              </span>
+                              {onOpenDriver ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenDriver(row.driver.id)}
+                                  className="font-semibold text-[#F5F7FA] hover:text-[#FF6B00] transition-colors cursor-pointer text-left"
+                                >
+                                  {row.driver.name}
+                                </button>
+                              ) : (
+                                <span className="font-semibold text-[#F5F7FA]">
+                                  {row.driver.name}
+                                </span>
+                              )}
                               {row.driver.academyAffiliation && (
                                 <span className="text-[11px] text-[#FF6B00] font-medium">
                                   ({row.driver.academyAffiliation})
@@ -728,9 +882,19 @@ export function D2Page({
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2.5">
                             <D2TeamBadge team={row.team} size="xs" />
-                            <span className="font-semibold text-[#F5F7FA]">
-                              {row.team.name}
-                            </span>
+                            {onOpenTeam ? (
+                              <button
+                                type="button"
+                                onClick={() => onOpenTeam(row.team.id)}
+                                className="font-semibold text-[#F5F7FA] hover:text-[#FF6B00] transition-colors cursor-pointer text-left"
+                              >
+                                {row.team.name}
+                              </button>
+                            ) : (
+                              <span className="font-semibold text-[#F5F7FA]">
+                                {row.team.name}
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="py-3 px-4 text-[#B6BDC9]">
@@ -760,19 +924,80 @@ export function D2Page({
         {/* FANTASY */}
         {tab === 'fantasy' && (
           <D2FantasySection
+            d2Teams={d2Teams}
+            d2Drivers={d2Drivers}
             user={user}
             mySquad={d2MySquad}
             leaderboard={d2Leaderboard}
             driverFantasyPointsMap={d2Standings.driverFantasyPointsMap}
             constructorFantasyPointsMap={d2Standings.constructorFantasyPointsMap}
+            driverPrices={d2Prices.driverPrices}
+            teamPrices={d2Prices.teamPrices}
+            topRisers={d2Prices.topRisers}
+            topDrops={d2Prices.topDrops}
+            classifiedCount={d2Prices.classifiedCount}
+            onOpenDriver={onOpenDriver}
+            onOpenTeam={onOpenTeam}
             onSignIn={onSignIn}
             onSaveSquad={onSaveD2Squad}
             onDeleteSquad={onDeleteD2Squad}
           />
         )}
+
+        {/* HEAD-TO-HEAD */}
+        {tab === 'h2h' && (
+          <HeadToHeadSection
+            drivers={d2Drivers.map((d) => {
+              const t = d2Teams.find((tm) => tm.id === d.teamId);
+              return {
+                id: d.id,
+                name: d.name,
+                number: d.number,
+                teamId: d.teamId,
+                teamName: t?.name || 'DSS2 Team',
+                primaryColor: t?.primaryColor || '#FF6B00',
+              };
+            })}
+            results={d2Results}
+            rounds={D2_CALENDAR}
+            initialDriverAId={initialH2HDriverId}
+            onOpenDriver={onOpenDriver}
+          />
+        )}
+
+        {/* SEASON ARCHIVE */}
+        {tab === 'archive' && onSaveArchive && onDeleteArchive && (
+          <SeasonArchiveSection
+            tier="d2"
+            archives={archives}
+            roundsCompleted={completedCount}
+            driverStandings={d2Standings.driverStandings.map((s) => ({
+              driverId: s.driver.id,
+              name: s.driver.name,
+              teamName: s.team.name,
+              points: s.points,
+              wins: s.wins,
+              podiums: s.podiums,
+              poles: s.poles,
+            }))}
+            constructorStandings={d2Standings.constructorStandings.map((c) => ({
+              teamId: c.team.id,
+              name: c.team.name,
+              points: c.points,
+              wins: c.wins,
+              podiums: c.podiums,
+              poles: c.poles,
+            }))}
+            isAdmin={isAdmin}
+            onSaveArchive={onSaveArchive}
+            onDeleteArchive={onDeleteArchive}
+          />
+        )}
       </div>
 
       <D2RaceResultModal
+        d2Teams={d2Teams}
+        d2Drivers={d2Drivers}
         round={selectedRound}
         result={selectedRound ? d2ResultsByRound[selectedRound.id] : undefined}
         isAdmin={isAdmin}

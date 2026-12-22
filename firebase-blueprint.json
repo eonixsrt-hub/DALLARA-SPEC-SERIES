@@ -41,9 +41,9 @@
         },
         "imageUrl": {
           "type": "string",
-          "maxLength": 500,
-          "pattern": "^(|https://.*)$",
-          "description": "Optional external HTTPS cover photo URL for editor-published news bulletins."
+          "maxLength": 160000,
+          "pattern": "^(|https://.{1,492}|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$",
+          "description": "Optional external HTTPS photo URL or resized JPEG/PNG/WebP data URL uploaded from the editor's device."
         },
         "status": {
           "type": "string",
@@ -317,6 +317,435 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "LeagueTeamOverride": {
+      "title": "LeagueTeamOverride",
+      "description": "Editor-managed team profile or override for DSS1/DSS2 teams (public read, owner/editor write).",
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^(d1|d2)_[a-zA-Z0-9_\\-]+$"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["d1", "d2"]
+        },
+        "teamId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "shortName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 6
+        },
+        "primaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "secondaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "tertiaryColor": {
+          "type": "string",
+          "pattern": "^(|#[0-9A-Fa-f]{6})$"
+        },
+        "colorLabels": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "engineSpec": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "base": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "teamType": {
+          "type": "string",
+          "enum": ["Academy Team", "Independent Team"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 160000,
+          "pattern": "^(|/assets/.*|https://.{1,492}|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$"
+        },
+        "fantasyPrice": {
+          "type": "number"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "entryId",
+        "tier",
+        "teamId",
+        "name",
+        "shortName",
+        "primaryColor",
+        "secondaryColor",
+        "colorLabels",
+        "engineSpec",
+        "base",
+        "teamType",
+        "description",
+        "logoUrl",
+        "fantasyPrice",
+        "active",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeagueDriverOverride": {
+      "title": "LeagueDriverOverride",
+      "description": "Editor-managed driver entry or override for DSS1/DSS2 rosters (public read, owner/editor write).",
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^(d1|d2)_[a-zA-Z0-9_\\-]+$"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["d1", "d2"]
+        },
+        "driverId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "shortCode": {
+          "type": "string",
+          "maxLength": 6
+        },
+        "number": {
+          "type": "string",
+          "maxLength": 6
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Main Driver", "Reserve", "Roster Driver"]
+        },
+        "fantasyPrice": {
+          "type": "number"
+        },
+        "nationality": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "chassis": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "academyAffiliation": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "entryId",
+        "tier",
+        "driverId",
+        "teamId",
+        "name",
+        "shortCode",
+        "number",
+        "role",
+        "fantasyPrice",
+        "nationality",
+        "chassis",
+        "academyAffiliation",
+        "active",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeekendHubConfig": {
+      "title": "WeekendHubConfig",
+      "description": "Live Race Weekend Hub metadata for DSS1/DSS2 (session status, lobby host/code, notes, safe stream link).",
+      "type": "object",
+      "properties": {
+        "tier": {
+          "type": "string",
+          "enum": ["d1", "d2"]
+        },
+        "roundId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionStatus": {
+          "type": "string",
+          "enum": ["upcoming", "practice", "qualifying", "live", "completed"]
+        },
+        "lobbyHost": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "lobbyCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "lobbyNotes": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "streamUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https://.*)$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tier",
+        "roundId",
+        "sessionStatus",
+        "lobbyHost",
+        "lobbyCode",
+        "lobbyNotes",
+        "streamUrl",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DotdVote": {
+      "title": "DotdVote",
+      "description": "Driver of the Day vote (strictly one vote per verified user per tier and round; zero PII).",
+      "type": "object",
+      "properties": {
+        "voteKey": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 160,
+          "pattern": "^(d1|d2)_[a-zA-Z0-9_\\-]+$"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["d1", "d2"]
+        },
+        "roundId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "driverId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voterId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "voteKey",
+        "tier",
+        "roundId",
+        "driverId",
+        "voterId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SeasonArchive": {
+      "title": "SeasonArchive",
+      "description": "Permanent Hall of Fame snapshot for a completed DSS1 or DSS2 season.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["d1", "d2"]
+        },
+        "seasonLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "yearLabel": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16
+        },
+        "roundsCompleted": {
+          "type": "number"
+        },
+        "championDriverId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "championDriverName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "championDriverTeam": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "championDriverPoints": {
+          "type": "number"
+        },
+        "championDriverWins": {
+          "type": "number"
+        },
+        "championConstructorId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "championConstructorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "championConstructorPoints": {
+          "type": "number"
+        },
+        "championConstructorWins": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "topDrivers": {
+          "type": "array",
+          "description": "Bounded snapshot of top 20 drivers."
+        },
+        "topConstructors": {
+          "type": "array",
+          "description": "Bounded snapshot of top 15 constructors."
+        },
+        "archivedBy": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "tier",
+        "seasonLabel",
+        "yearLabel",
+        "roundsCompleted",
+        "championDriverId",
+        "championDriverName",
+        "championDriverTeam",
+        "championDriverPoints",
+        "championDriverWins",
+        "championConstructorId",
+        "championConstructorName",
+        "championConstructorPoints",
+        "championConstructorWins",
+        "notes",
+        "topDrivers",
+        "topConstructors",
+        "archivedBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -347,6 +776,26 @@
     "/bugReports/{reportId}": {
       "schema": { "$ref": "#/entities/BugReport" },
       "description": "Bug reports submitted by signed-in users; reporters can view their own and editors/owner can triage all reports."
+    },
+    "/leagueTeams/{entryId}": {
+      "schema": { "$ref": "#/entities/LeagueTeamOverride" },
+      "description": "Editor-managed DSS1 and DSS2 team profiles and overrides."
+    },
+    "/leagueDrivers/{entryId}": {
+      "schema": { "$ref": "#/entities/LeagueDriverOverride" },
+      "description": "Editor-managed DSS1 and DSS2 driver profiles and overrides."
+    },
+    "/weekendHub/{tier}": {
+      "schema": { "$ref": "#/entities/WeekendHubConfig" },
+      "description": "Editor-managed live Race Weekend Hub status, lobby details, and stream links."
+    },
+    "/dotdVotes/{voteKey}": {
+      "schema": { "$ref": "#/entities/DotdVote" },
+      "description": "Driver of the Day votes keyed by {tier}_{roundId}_{uid} (1 vote per verified user)."
+    },
+    "/seasonArchives/{archiveId}": {
+      "schema": { "$ref": "#/entities/SeasonArchive" },
+      "description": "Completed season Hall of Fame snapshots for DSS1 and DSS2."
     }
   }
 }

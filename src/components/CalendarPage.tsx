@@ -1,6 +1,6 @@
 import { CalendarPlus, Check, Copy, Download } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { CALENDAR, getDriverById, getTeamById } from '../data/leagueData';
+import { CALENDAR, DRIVERS, TEAMS } from '../data/leagueData';
 import {
   buildCalendarIcs,
   downloadIcsFile,
@@ -8,10 +8,12 @@ import {
   getWebcalUrl,
 } from '../lib/calendar';
 import { getCountdownText, getNextRoundIndex } from '../lib/scoring';
-import { RaceResult, RaceRound } from '../types/league';
+import { Driver, RaceResult, RaceRound, Team } from '../types/league';
 import { PageBanner } from './PageBanner';
 
 interface CalendarPageProps {
+  teams?: Team[];
+  drivers?: Driver[];
   resultsByRound: Record<string, RaceResult>;
   onOpenRound: (round: RaceRound) => void;
 }
@@ -19,9 +21,13 @@ interface CalendarPageProps {
 type FilterMode = 'all' | 'upcoming' | 'completed' | 'sprint';
 
 export function CalendarPage({
+  teams = TEAMS,
+  drivers = DRIVERS,
   resultsByRound,
   onOpenRound,
 }: CalendarPageProps) {
+  const findDriver = (id: string) => drivers.find((d) => d.id === id);
+  const findTeam = (id: string) => teams.find((t) => t.id === id);
   const [filter, setFilter] = useState<FilterMode>('all');
   const [copiedFeed, setCopiedFeed] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
@@ -124,7 +130,7 @@ export function CalendarPage({
           <button
             type="button"
             onClick={() => onOpenRound(featuredRound)}
-            className="w-full text-left f1-panel-bg border border-white/12 rounded-md p-6 sm:p-8 hover:border-[#FF6B00]/70 transition-colors cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-6"
+            className="w-full text-left f1-panel-bg border border-white/12 rounded-sm p-6 sm:p-8 hover:border-[#FF6B00]/70 transition-colors cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-6"
           >
             <div className="min-w-0">
               <p className="font-display italic font-bold text-xs sm:text-sm tracking-[0.12em] uppercase text-[#FF6B00] mb-2">
@@ -153,7 +159,7 @@ export function CalendarPage({
         )}
 
         {/* Sync Season 1 Calendar Strip */}
-        <div className="border border-white/10 bg-[#12141A] rounded-md px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="border border-white/10 bg-[#12141A] rounded-sm px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <CalendarPlus className="w-5 h-5 text-[#FF6B00] shrink-0" />
             <div className="min-w-0">
@@ -207,15 +213,15 @@ export function CalendarPage({
             const isPublished = Boolean(result?.published);
           const winner =
             isPublished && result.raceOrder.length > 0
-              ? getDriverById(result.raceOrder[0])
+              ? findDriver(result.raceOrder[0])
               : undefined;
           const sprintWinner =
             !winner && isPublished && result.sprintOrder.length > 0
-              ? getDriverById(result.sprintOrder[0])
+              ? findDriver(result.sprintOrder[0])
               : undefined;
           const displayWinner = winner || sprintWinner;
           const winnerTeam = displayWinner
-            ? getTeamById(displayWinner.teamId)
+            ? findTeam(displayWinner.teamId)
             : undefined;
           const isPastDate = round.dateISO < todayISO;
 
@@ -224,7 +230,7 @@ export function CalendarPage({
               key={round.id}
               type="button"
               onClick={() => onOpenRound(round)}
-              className="text-left border border-white/10 bg-[#12141A] rounded-md p-6 hover:border-[#FF6B00]/60 transition-colors cursor-pointer flex flex-col justify-between gap-5"
+              className="text-left border border-white/10 bg-[#12141A] rounded-sm p-6 hover:border-[#FF6B00]/60 transition-colors cursor-pointer flex flex-col justify-between gap-5"
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
@@ -259,15 +265,16 @@ export function CalendarPage({
 
                 <svg
                   viewBox="0 0 100 80"
-                  className="w-24 h-16 shrink-0"
+                  className="w-28 h-20 shrink-0"
                   fill="none"
                   aria-hidden="true"
                 >
                   <path
                     d={round.trackPathSvg}
                     stroke={isPublished ? '#9AA3B2' : '#F5F7FA'}
-                    strokeOpacity={isPublished ? '0.6' : '0.85'}
-                    strokeWidth="2.8"
+                    strokeOpacity={isPublished ? '0.68' : '0.88'}
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </svg>
@@ -283,7 +290,7 @@ export function CalendarPage({
                 {displayWinner && winnerTeam ? (
                   <div className="flex items-center gap-2 text-[#F5F7FA] font-semibold">
                     <span
-                      className="w-2 h-2 rounded-full border border-white/20"
+                      className="w-1 h-3.5 rounded-[1px]"
                       style={{ backgroundColor: winnerTeam.primaryColor }}
                       aria-hidden="true"
                     />

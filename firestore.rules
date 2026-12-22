@@ -62,7 +62,11 @@ service cloud.firestore {
         data.category in ['Championship', 'Race Report', 'Team News', 'Technical', 'Weekend Preview'] &&
         data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60 &&
         data.imageKey in ['hero_fuji', 'paddock_launch', 'suzuka_action', 'garage_detail', 'fantasy_pitwall'] &&
-        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500 && (data.imageUrl.size() == 0 || data.imageUrl.matches('^https://.*')))) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && (
+          data.imageUrl.size() == 0 ||
+          (data.imageUrl.size() <= 500 && data.imageUrl.matches('^https://.*')) ||
+          (data.imageUrl.size() <= 160000 && data.imageUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        ))) &&
         data.status in ['published', 'draft'] &&
         data.featured is bool &&
         data.readMinutes is number && data.readMinutes >= 1 && data.readMinutes <= 30 &&
@@ -158,6 +162,174 @@ service cloud.firestore {
         data.captainDriverId is string && data.captainDriverId.size() >= 2 && data.captainDriverId.size() <= 64 && data.captainDriverId.matches('^[a-zA-Z0-9_\\-]+$') &&
         data.captainDriverId in data.driverIds &&
         data.publicLeaderboard is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: LeagueTeamOverride (public read, admin/editor write)
+    function isValidLeagueTeam(data) {
+      return data.keys().hasAll([
+          'entryId', 'tier', 'teamId', 'name', 'shortName',
+          'primaryColor', 'secondaryColor', 'colorLabels',
+          'engineSpec', 'base', 'teamType', 'description',
+          'logoUrl', 'fantasyPrice', 'active', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'entryId', 'tier', 'teamId', 'name', 'shortName',
+          'primaryColor', 'secondaryColor', 'tertiaryColor', 'colorLabels',
+          'engineSpec', 'base', 'teamType', 'description',
+          'logoUrl', 'fantasyPrice', 'active', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.entryId is string && data.entryId.size() >= 3 && data.entryId.size() <= 64 && data.entryId.matches('^(d1|d2)_[a-zA-Z0-9_\\-]+$') &&
+        data.tier in ['d1', 'd2'] &&
+        data.teamId is string && data.teamId.size() >= 2 && data.teamId.size() <= 48 && data.teamId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.entryId == data.tier + '_' + data.teamId &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 48 &&
+        data.shortName is string && data.shortName.size() >= 2 && data.shortName.size() <= 6 &&
+        data.primaryColor is string && data.primaryColor.matches('^#[0-9A-Fa-f]{6}$') &&
+        data.secondaryColor is string && data.secondaryColor.matches('^#[0-9A-Fa-f]{6}$') &&
+        (!('tertiaryColor' in data) || (data.tertiaryColor is string && (data.tertiaryColor.size() == 0 || data.tertiaryColor.matches('^#[0-9A-Fa-f]{6}$')))) &&
+        data.colorLabels is string && data.colorLabels.size() <= 60 &&
+        data.engineSpec is string && data.engineSpec.size() <= 60 &&
+        data.base is string && data.base.size() <= 60 &&
+        data.teamType in ['Academy Team', 'Independent Team'] &&
+        data.description is string && data.description.size() <= 400 &&
+        data.logoUrl is string && (
+          data.logoUrl.size() == 0 ||
+          (data.logoUrl.size() <= 200 && data.logoUrl.matches('^/assets/[a-zA-Z0-9_\\-./]+$')) ||
+          (data.logoUrl.size() <= 500 && data.logoUrl.matches('^https://.*')) ||
+          (data.logoUrl.size() <= 160000 && data.logoUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        ) &&
+        data.fantasyPrice is number && data.fantasyPrice >= 0.5 && data.fantasyPrice <= 100 &&
+        data.active is bool &&
+        data.updatedBy is string && data.updatedBy.size() >= 6 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: LeagueDriverOverride (public read, admin/editor write)
+    function isValidLeagueDriver(data) {
+      return data.keys().hasAll([
+          'entryId', 'tier', 'driverId', 'teamId', 'name',
+          'shortCode', 'number', 'role', 'fantasyPrice',
+          'nationality', 'chassis', 'academyAffiliation',
+          'active', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'entryId', 'tier', 'driverId', 'teamId', 'name',
+          'shortCode', 'number', 'role', 'fantasyPrice',
+          'nationality', 'chassis', 'academyAffiliation',
+          'active', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.entryId is string && data.entryId.size() >= 3 && data.entryId.size() <= 80 && data.entryId.matches('^(d1|d2)_[a-zA-Z0-9_\\-]+$') &&
+        data.tier in ['d1', 'd2'] &&
+        data.driverId is string && data.driverId.size() >= 2 && data.driverId.size() <= 64 && data.driverId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.entryId == data.tier + '_' + data.driverId &&
+        data.teamId is string && data.teamId.size() >= 2 && data.teamId.size() <= 48 && data.teamId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 40 &&
+        data.shortCode is string && data.shortCode.size() <= 6 &&
+        data.number is string && data.number.size() <= 6 &&
+        data.role in ['Main Driver', 'Reserve', 'Roster Driver'] &&
+        data.fantasyPrice is number && data.fantasyPrice >= 0.5 && data.fantasyPrice <= 100 &&
+        data.nationality is string && data.nationality.size() <= 40 &&
+        data.chassis is string && data.chassis.size() <= 48 &&
+        data.academyAffiliation is string && data.academyAffiliation.size() <= 48 &&
+        data.active is bool &&
+        data.updatedBy is string && data.updatedBy.size() >= 6 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: WeekendHubConfig (public read, admin/editor write)
+    function isValidWeekendHub(data) {
+      return data.keys().hasAll([
+          'tier', 'roundId', 'sessionStatus', 'lobbyHost',
+          'lobbyCode', 'lobbyNotes', 'streamUrl', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tier', 'roundId', 'sessionStatus', 'lobbyHost',
+          'lobbyCode', 'lobbyNotes', 'streamUrl', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.tier in ['d1', 'd2'] &&
+        data.roundId is string && data.roundId.size() >= 2 && data.roundId.size() <= 32 && data.roundId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.sessionStatus in ['upcoming', 'practice', 'qualifying', 'live', 'completed'] &&
+        data.lobbyHost is string && data.lobbyHost.size() <= 48 &&
+        data.lobbyCode is string && data.lobbyCode.size() <= 32 &&
+        data.lobbyNotes is string && data.lobbyNotes.size() <= 280 &&
+        data.streamUrl is string && (
+          data.streamUrl.size() == 0 ||
+          (data.streamUrl.size() <= 300 && data.streamUrl.matches('^https://.*'))
+        ) &&
+        data.updatedBy is string && data.updatedBy.size() >= 6 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: DotdVote (1 vote per verified user per tier+round; zero PII)
+    function isValidDotdVote(data) {
+      return data.keys().hasAll([
+          'voteKey', 'tier', 'roundId', 'driverId', 'voterId',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'voteKey', 'tier', 'roundId', 'driverId', 'voterId',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.voteKey is string && data.voteKey.size() >= 6 && data.voteKey.size() <= 160 && data.voteKey.matches('^(d1|d2)_[a-zA-Z0-9_\\-]+$') &&
+        data.tier in ['d1', 'd2'] &&
+        data.roundId is string && data.roundId.size() >= 2 && data.roundId.size() <= 32 && data.roundId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.driverId is string && data.driverId.size() >= 2 && data.driverId.size() <= 64 && data.driverId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.voterId is string && data.voterId.size() >= 6 && data.voterId.size() <= 128 &&
+        data.voterId == request.auth.uid &&
+        data.voteKey == data.tier + '_' + data.roundId + '_' + data.voterId &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: SeasonArchive (public read, admin/editor write)
+    function isValidSeasonArchive(data) {
+      return data.keys().hasAll([
+          'id', 'tier', 'seasonLabel', 'yearLabel', 'roundsCompleted',
+          'championDriverId', 'championDriverName', 'championDriverTeam',
+          'championDriverPoints', 'championDriverWins',
+          'championConstructorId', 'championConstructorName',
+          'championConstructorPoints', 'championConstructorWins',
+          'notes', 'topDrivers', 'topConstructors', 'archivedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'tier', 'seasonLabel', 'yearLabel', 'roundsCompleted',
+          'championDriverId', 'championDriverName', 'championDriverTeam',
+          'championDriverPoints', 'championDriverWins',
+          'championConstructorId', 'championConstructorName',
+          'championConstructorPoints', 'championConstructorWins',
+          'notes', 'topDrivers', 'topConstructors', 'archivedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() >= 2 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.tier in ['d1', 'd2'] &&
+        data.seasonLabel is string && data.seasonLabel.size() >= 2 && data.seasonLabel.size() <= 40 &&
+        data.yearLabel is string && data.yearLabel.size() >= 4 && data.yearLabel.size() <= 16 &&
+        data.roundsCompleted is number && data.roundsCompleted >= 0 && data.roundsCompleted <= 30 &&
+        data.championDriverId is string && data.championDriverId.size() <= 64 &&
+        data.championDriverName is string && data.championDriverName.size() >= 2 && data.championDriverName.size() <= 48 &&
+        data.championDriverTeam is string && data.championDriverTeam.size() <= 48 &&
+        data.championDriverPoints is number && data.championDriverPoints >= 0 && data.championDriverPoints <= 2000 &&
+        data.championDriverWins is number && data.championDriverWins >= 0 && data.championDriverWins <= 30 &&
+        data.championConstructorId is string && data.championConstructorId.size() <= 64 &&
+        data.championConstructorName is string && data.championConstructorName.size() >= 2 && data.championConstructorName.size() <= 48 &&
+        data.championConstructorPoints is number && data.championConstructorPoints >= 0 && data.championConstructorPoints <= 5000 &&
+        data.championConstructorWins is number && data.championConstructorWins >= 0 && data.championConstructorWins <= 30 &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.topDrivers is list && data.topDrivers.size() <= 20 &&
+        (data.topDrivers.size() == 0 || data.topDrivers[0] is map) &&
+        data.topConstructors is list && data.topConstructors.size() <= 15 &&
+        (data.topConstructors.size() == 0 || data.topConstructors[0] is map) &&
+        data.archivedBy is string && data.archivedBy.size() >= 6 && data.archivedBy.size() <= 128 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -300,6 +472,124 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // Editor-managed team overrides (DSS1 & DSS2): public read; admin/editor write
+    match /leagueTeams/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if existing().tier in ['d1', 'd2'];
+      allow create: if isAdmin() && isValidId(entryId) && isValidLeagueTeam(incoming()) &&
+        incoming().entryId == entryId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(entryId) && isValidLeagueTeam(incoming()) &&
+        incoming().entryId == existing().entryId &&
+        incoming().tier == existing().tier &&
+        incoming().teamId == existing().teamId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'shortName', 'primaryColor', 'secondaryColor',
+          'tertiaryColor', 'colorLabels', 'engineSpec', 'base',
+          'teamType', 'description', 'logoUrl', 'fantasyPrice',
+          'active', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    // Editor-managed driver overrides (DSS1 & DSS2): public read; admin/editor write
+    match /leagueDrivers/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if existing().tier in ['d1', 'd2'];
+      allow create: if isAdmin() && isValidId(entryId) && isValidLeagueDriver(incoming()) &&
+        incoming().entryId == entryId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(entryId) && isValidLeagueDriver(incoming()) &&
+        incoming().entryId == existing().entryId &&
+        incoming().tier == existing().tier &&
+        incoming().driverId == existing().driverId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'teamId', 'name', 'shortCode', 'number', 'role',
+          'fantasyPrice', 'nationality', 'chassis', 'academyAffiliation',
+          'active', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    // Live Race Weekend Hub config (DSS1 & DSS2): public read; admin/editor write
+    match /weekendHub/{tier} {
+      allow get: if isValidId(tier) && tier in ['d1', 'd2'];
+      allow list: if existing().tier in ['d1', 'd2'];
+      allow create: if isAdmin() && isValidId(tier) && tier in ['d1', 'd2'] &&
+        isValidWeekendHub(incoming()) &&
+        incoming().tier == tier &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(tier) && tier in ['d1', 'd2'] &&
+        isValidWeekendHub(incoming()) &&
+        incoming().tier == existing().tier &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'roundId', 'sessionStatus', 'lobbyHost', 'lobbyCode',
+          'lobbyNotes', 'streamUrl', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(tier);
+    }
+
+    // Driver of the Day votes: public read for live tallies; verified user owns 1 vote per tier+round
+    match /dotdVotes/{voteKey} {
+      allow get: if isValidId(voteKey);
+      allow list: if existing().tier in ['d1', 'd2'];
+      allow create: if isVerified() && isValidId(voteKey) && isValidDotdVote(incoming()) &&
+        incoming().voteKey == voteKey &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(voteKey) && isValidDotdVote(incoming()) &&
+        existing().voterId == request.auth.uid &&
+        incoming().voteKey == existing().voteKey &&
+        incoming().tier == existing().tier &&
+        incoming().roundId == existing().roundId &&
+        incoming().voterId == existing().voterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['driverId', 'updatedAt']);
+      allow delete: if isValidId(voteKey) && ((isVerified() && resource != null && resource.data.voterId == request.auth.uid) || isAdmin());
+    }
+
+    // Completed season Hall of Fame archives: public read; admin/editor write
+    match /seasonArchives/{archiveId} {
+      allow get: if isValidId(archiveId);
+      allow list: if existing().tier in ['d1', 'd2'];
+      allow create: if isAdmin() && isValidId(archiveId) && isValidSeasonArchive(incoming()) &&
+        incoming().id == archiveId &&
+        incoming().archivedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(archiveId) && isValidSeasonArchive(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().tier == existing().tier &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().archivedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'seasonLabel', 'yearLabel', 'roundsCompleted',
+          'championDriverId', 'championDriverName', 'championDriverTeam',
+          'championDriverPoints', 'championDriverWins',
+          'championConstructorId', 'championConstructorName',
+          'championConstructorPoints', 'championConstructorWins',
+          'notes', 'topDrivers', 'topConstructors', 'archivedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(archiveId);
     }
   }
 }

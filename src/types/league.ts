@@ -177,6 +177,68 @@ export interface BugReport {
   updatedAt?: unknown;
 }
 
+export interface DotdVote {
+  voteKey: string;
+  tier: TierMode;
+  roundId: string;
+  driverId: string;
+  voterId: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ArchiveDriverRow {
+  driverId: string;
+  name: string;
+  teamName: string;
+  points: number;
+  wins: number;
+  podiums: number;
+  poles: number;
+}
+
+export interface ArchiveConstructorRow {
+  teamId: string;
+  name: string;
+  points: number;
+  wins: number;
+  podiums: number;
+  poles: number;
+}
+
+export interface SeasonArchive {
+  id: string;
+  tier: TierMode;
+  seasonLabel: string;
+  yearLabel: string;
+  roundsCompleted: number;
+  championDriverId: string;
+  championDriverName: string;
+  championDriverTeam: string;
+  championDriverPoints: number;
+  championDriverWins: number;
+  championConstructorId: string;
+  championConstructorName: string;
+  championConstructorPoints: number;
+  championConstructorWins: number;
+  notes: string;
+  topDrivers: ArchiveDriverRow[];
+  topConstructors: ArchiveConstructorRow[];
+  archivedBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface PriceQuote {
+  id: string;
+  basePrice: number;
+  currentPrice: number;
+  delta: number; // currentPrice - basePrice
+  lastDelta: number; // change from previous round
+  history: { roundNumber: number; label: string; price: number }[];
+  recentForm: (number | null)[]; // last 3 race positions
+}
+
 export const ADMIN_EMAIL = 'eonixsrt@gmail.com';
 export const FANTASY_BUDGET = 100.0; // $100.0M salary cap
 export const APP_VERSION = 'Beta version 1.2';

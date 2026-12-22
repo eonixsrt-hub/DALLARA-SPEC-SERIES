@@ -7,28 +7,37 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DRIVERS,
-  getDriverById,
-  getTeamById,
   TEAMS,
 } from '../data/leagueData';
 import {
   computeFantasySquadScore,
+  DriverPriceQuote,
+  PriceMover,
   RACE_POINTS,
   SPRINT_POINTS,
 } from '../lib/scoring';
-import { FANTASY_BUDGET, FantasyTeam } from '../types/league';
+import { Driver, FANTASY_BUDGET, FantasyTeam, Team } from '../types/league';
 import { PageBanner } from './PageBanner';
 import { TeamLogo } from './TeamLogo';
 
 interface FantasyPageProps {
+  teams?: Team[];
+  drivers?: Driver[];
   user: User | null;
   mySquad: FantasyTeam | null;
   leaderboard: FantasyTeam[];
   driverFantasyPointsMap: Record<string, number>;
   constructorFantasyPointsMap: Record<string, number>;
+  driverPrices?: Record<string, DriverPriceQuote>;
+  teamPrices?: Record<string, DriverPriceQuote>;
+  topRisers?: PriceMover[];
+  topDrops?: PriceMover[];
+  classifiedCount?: number;
+  onOpenDriver?: (driverId: string) => void;
+  onOpenTeam?: (teamId: string) => void;
   onSignIn: () => void;
   onSaveSquad: (data: {
     managerName: string;
@@ -43,16 +52,37 @@ interface FantasyPageProps {
 
 type FantasyTab = 'builder' | 'leaderboard' | 'rules';
 
+function formatDelta(delta: number): string {
+  const sign = delta > 0 ? '+' : '-';
+  return `${sign}$${Math.abs(delta).toFixed(1)}M`;
+}
+
 export function FantasyPage({
+  teams = TEAMS,
+  drivers = DRIVERS,
   user,
   mySquad,
   leaderboard,
   driverFantasyPointsMap,
   constructorFantasyPointsMap,
+  driverPrices,
+  teamPrices,
+  topRisers = [],
+  topDrops = [],
+  classifiedCount = 0,
+  onOpenDriver,
+  onOpenTeam,
   onSignIn,
   onSaveSquad,
   onDeleteSquad,
 }: FantasyPageProps) {
+  const findDriver = (id: string) => drivers.find((d) => d.id === id);
+  const findTeam = (id: string) => teams.find((t) => t.id === id);
+  const getDriverPrice = (driver: Driver) =>
+    driverPrices?.[driver.id]?.currentPrice ?? driver.fantasyPrice;
+  const getTeamPrice = (team: Team) =>
+    teamPrices?.[team.id]?.currentPrice ?? team.fantasyPrice;
+
   const [tab, setTab] = useState<FantasyTab>('builder');
   const [teamFilter, setTeamFilter] = useState<string>('all');
   const [expandedOwnerId, setExpandedOwnerId] = useState<string | null>(null);
@@ -80,14 +110,41 @@ export function FantasyPage({
     text: string;
   } | null>(null);
 
+  const hydratedKeyRef = useRef<string>('');
+  const squadIdentityKey = mySquad
+    ? `${user?.uid || ''}|${mySquad.ownerId}|${mySquad.teamName}|${mySquad.managerName}|${mySquad.driverIds.join(',')}|${mySquad.constructorId}|${mySquad.captainDriverId}|${mySquad.publicLeaderboard ? '1' : '0'}`
+    : `${user?.uid || ''}|none`;
+
   useEffect(() => {
+    if (hydratedKeyRef.current === squadIdentityKey) return;
+    hydratedKeyRef.current = squadIdentityKey;
+
     if (mySquad) {
+      const validDrivers = mySquad.driverIds.filter((id) => Boolean(drivers.find((d) => d.id === id)));
+      const validConstructor = teams.some((t) => t.id === mySquad.constructorId)
+        ? mySquad.constructorId
+        : '';
+      const validCaptain = validDrivers.includes(mySquad.captainDriverId)
+        ? mySquad.captainDriverId
+        : validDrivers[0] || '';
+      const removedAny =
+        validDrivers.length !== mySquad.driverIds.length ||
+        Boolean(mySquad.constructorId && !validConstructor);
+
       setTeamName(mySquad.teamName);
       setManagerName(mySquad.managerName);
-      setSelectedDrivers(mySquad.driverIds);
-      setSelectedConstructor(mySquad.constructorId);
-      setCaptainId(mySquad.captainDriverId);
+      setSelectedDrivers(validDrivers);
+      setSelectedConstructor(validConstructor);
+      setCaptainId(validCaptain);
       setPublicLeaderboard(mySquad.publicLeaderboard);
+      setFeedback(
+        removedAny
+          ? {
+              type: 'error',
+              text: 'A driver or team from your saved squad is no longer on the DSS1 grid. Pick a replacement and save your lineup.',
+            }
+          : null
+      );
     } else {
       setTeamName('');
       setManagerName(user?.displayName?.slice(0, 32) || '');
@@ -95,20 +152,34 @@ export function FantasyPage({
       setSelectedConstructor('');
       setCaptainId('');
       setPublicLeaderboard(true);
+      setFeedback(null);
     }
-    setFeedback(null);
-  }, [mySquad, user?.uid, user?.displayName]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [squadIdentityKey, user?.displayName]);
+
+  // Prune only genuinely removed roster IDs without wiping unsaved form edits
+  useEffect(() => {
+    setSelectedDrivers((prev) => {
+      const next = prev.filter((id) => drivers.some((d) => d.id === id));
+      return next.length === prev.length ? prev : next;
+    });
+    setSelectedConstructor((prev) =>
+      prev && !teams.some((t) => t.id === prev) ? '' : prev
+    );
+  }, [drivers, teams]);
 
   const totalCost = useMemo(() => {
     let sum = 0;
     for (const dId of selectedDrivers) {
-      sum += getDriverById(dId)?.fantasyPrice ?? 0;
+      const drv = drivers.find((d) => d.id === dId);
+      sum += drv ? driverPrices?.[drv.id]?.currentPrice ?? drv.fantasyPrice : 0;
     }
     if (selectedConstructor) {
-      sum += getTeamById(selectedConstructor)?.fantasyPrice ?? 0;
+      const tm = teams.find((t) => t.id === selectedConstructor);
+      sum += tm ? teamPrices?.[tm.id]?.currentPrice ?? tm.fantasyPrice : 0;
     }
     return Number(sum.toFixed(1));
-  }, [selectedDrivers, selectedConstructor]);
+  }, [selectedDrivers, selectedConstructor, drivers, teams, driverPrices, teamPrices]);
 
   const remainingBudget = Number((FANTASY_BUDGET - totalCost).toFixed(1));
 
@@ -160,9 +231,9 @@ export function FantasyPage({
       });
       return;
     }
-    const driver = getDriverById(driverId);
+    const driver = findDriver(driverId);
     if (!driver) return;
-    if (totalCost + driver.fantasyPrice > FANTASY_BUDGET + 0.001) {
+    if (totalCost + getDriverPrice(driver) > FANTASY_BUDGET + 0.001) {
       setFeedback({
         type: 'error',
         text: `Adding ${driver.name} exceeds your $100.0M budget cap.`,
@@ -180,12 +251,11 @@ export function FantasyPage({
       setSelectedConstructor('');
       return;
     }
-    const team = getTeamById(teamId);
+    const team = findTeam(teamId);
     if (!team) return;
-    const oldPrice = selectedConstructor
-      ? getTeamById(selectedConstructor)?.fantasyPrice ?? 0
-      : 0;
-    if (totalCost - oldPrice + team.fantasyPrice > FANTASY_BUDGET + 0.001) {
+    const oldTeam = selectedConstructor ? findTeam(selectedConstructor) : undefined;
+    const oldPrice = oldTeam ? getTeamPrice(oldTeam) : 0;
+    if (totalCost - oldPrice + getTeamPrice(team) > FANTASY_BUDGET + 0.001) {
       setFeedback({
         type: 'error',
         text: `Selecting ${team.name} exceeds your $100.0M budget cap.`,
@@ -275,7 +345,7 @@ export function FantasyPage({
     }
   };
 
-  const marketDrivers = DRIVERS.filter((d) =>
+  const marketDrivers = drivers.filter((d) =>
     teamFilter === 'all' ? true : d.teamId === teamFilter
   );
 
@@ -312,6 +382,89 @@ export function FantasyPage({
       />
 
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-8">
+        {/* Market Movers Strip */}
+        {tab === 'builder' && (topRisers.length > 0 || topDrops.length > 0) && (
+          <div className="border border-white/10 bg-[#12141A] rounded-md p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/8 pb-2.5">
+              <p className="font-display italic font-bold text-lg uppercase text-[#F5F7FA]">
+                Market Movers
+              </p>
+              <p className="text-xs text-[#9AA3B2]">
+                Live prices after {classifiedCount} classified {classifiedCount === 1 ? 'round' : 'rounds'}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <p className="text-[11px] uppercase tracking-[0.08em] text-[#34A853] font-semibold">
+                  Top Risers
+                </p>
+                <div className="divide-y divide-white/6">
+                  {topRisers.length === 0 ? (
+                    <p className="text-xs text-[#9AA3B2] py-1">No risers yet.</p>
+                  ) : (
+                    topRisers.map((m) => (
+                      <button
+                        key={`${m.kind}_${m.id}`}
+                        type="button"
+                        onClick={() =>
+                          m.kind === 'driver' ? onOpenDriver?.(m.id) : onOpenTeam?.(m.id)
+                        }
+                        className="w-full py-1.5 flex items-center justify-between gap-2 text-xs hover:bg-white/[0.02] transition-colors cursor-pointer text-left"
+                      >
+                        <span className="text-[#F5F7FA] font-medium truncate">
+                          {m.name}
+                          <span className="text-[#9AA3B2] font-normal ml-1.5">
+                            {m.kind === 'team' ? 'Constructor' : 'Driver'}
+                          </span>
+                        </span>
+                        <span className="font-mono-num shrink-0 flex items-center gap-2">
+                          <span className="text-[#D1D7E0]">${m.currentPrice.toFixed(1)}M</span>
+                          <span className="text-[#34A853] font-semibold">
+                            {formatDelta(m.delta)}
+                          </span>
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-[11px] uppercase tracking-[0.08em] text-[#FF6B00] font-semibold">
+                  Value Drops
+                </p>
+                <div className="divide-y divide-white/6">
+                  {topDrops.length === 0 ? (
+                    <p className="text-xs text-[#9AA3B2] py-1">No drops yet.</p>
+                  ) : (
+                    topDrops.map((m) => (
+                      <button
+                        key={`${m.kind}_${m.id}`}
+                        type="button"
+                        onClick={() =>
+                          m.kind === 'driver' ? onOpenDriver?.(m.id) : onOpenTeam?.(m.id)
+                        }
+                        className="w-full py-1.5 flex items-center justify-between gap-2 text-xs hover:bg-white/[0.02] transition-colors cursor-pointer text-left"
+                      >
+                        <span className="text-[#F5F7FA] font-medium truncate">
+                          {m.name}
+                          <span className="text-[#9AA3B2] font-normal ml-1.5">
+                            {m.kind === 'team' ? 'Constructor' : 'Driver'}
+                          </span>
+                        </span>
+                        <span className="font-mono-num shrink-0 flex items-center gap-2">
+                          <span className="text-[#D1D7E0]">${m.currentPrice.toFixed(1)}M</span>
+                          <span className="text-[#FF6B00] font-semibold">
+                            {formatDelta(m.delta)}
+                          </span>
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* MY TEAM BUILDER */}
         {tab === 'builder' && (
@@ -382,8 +535,8 @@ export function FantasyPage({
                 </div>
                 {[0, 1, 2].map((slotIdx) => {
                   const driverId = selectedDrivers[slotIdx];
-                  const driver = driverId ? getDriverById(driverId) : undefined;
-                  const team = driver ? getTeamById(driver.teamId) : undefined;
+                  const driver = driverId ? findDriver(driverId) : undefined;
+                  const team = driver ? findTeam(driver.teamId) : undefined;
                   const isCaptain = Boolean(driver && driver.id === captainId);
 
                   return (
@@ -406,7 +559,7 @@ export function FantasyPage({
                               <p className="text-xs text-[#9AA3B2]">
                                 {team.name} ·{' '}
                                 <span className="font-mono-num">
-                                  ${driver.fantasyPrice.toFixed(1)}M
+                                  ${getDriverPrice(driver).toFixed(1)}M
                                 </span>{' '}
                                 ·{' '}
                                 <span className="font-mono-num">
@@ -458,9 +611,10 @@ export function FantasyPage({
                   Constructor ({selectedConstructor ? 1 : 0} / 1)
                 </p>
                 <div className="flex items-center justify-between p-3 bg-[#0B0D11] border border-white/8 rounded-md min-h-[60px]">
-                  {selectedConstructor && getTeamById(selectedConstructor) ? (
+                  {selectedConstructor && findTeam(selectedConstructor) ? (
                     (() => {
-                      const team = getTeamById(selectedConstructor)!;
+                      const team = findTeam(selectedConstructor);
+                      if (!team) return null;
                       return (
                         <>
                           <div className="flex items-center gap-3 min-w-0">
@@ -471,7 +625,7 @@ export function FantasyPage({
                               </p>
                               <p className="text-xs text-[#9AA3B2]">
                                 <span className="font-mono-num">
-                                  ${team.fantasyPrice.toFixed(1)}M
+                                  ${getTeamPrice(team).toFixed(1)}M
                                 </span>{' '}
                                 ·{' '}
                                 <span className="font-mono-num">
@@ -532,7 +686,7 @@ export function FantasyPage({
                   {!user
                     ? 'Sign In to Save Squad'
                     : saving
-                    ? 'Saving...'
+                    ? 'Saving…'
                     : mySquad
                     ? 'Update Squad'
                     : 'Save Squad'}
@@ -559,7 +713,7 @@ export function FantasyPage({
                   Constructors Market
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {TEAMS.map((team) => {
+                  {teams.map((team) => {
                     const picked = selectedConstructor === team.id;
                     return (
                       <button
@@ -597,8 +751,19 @@ export function FantasyPage({
                               </p>
                               <p className="text-xs text-[#9AA3B2] mt-1">
                                 <span className="font-mono-num">
-                                  ${team.fantasyPrice.toFixed(1)}M
-                                </span>{' '}
+                                  ${getTeamPrice(team).toFixed(1)}M
+                                </span>
+                                {(teamPrices?.[team.id]?.delta ?? 0) !== 0 && (
+                                  <span
+                                    className={`font-mono-num font-semibold ml-1.5 ${
+                                      (teamPrices?.[team.id]?.delta ?? 0) > 0
+                                        ? 'text-[#34A853]'
+                                        : 'text-[#FF6B00]'
+                                    }`}
+                                  >
+                                    {formatDelta(teamPrices?.[team.id]?.delta ?? 0)}
+                                  </span>
+                                )}{' '}
                                 ·{' '}
                                 <span className="font-mono-num">
                                   {constructorFantasyPointsMap[team.id] ?? 0} pts
@@ -644,7 +809,7 @@ export function FantasyPage({
                     >
                       All
                     </button>
-                    {TEAMS.map((t) => (
+                    {teams.map((t) => (
                       <button
                         key={t.id}
                         type="button"
@@ -663,7 +828,8 @@ export function FantasyPage({
 
                 <div className="border border-white/8 bg-[#13161D] rounded-lg divide-y divide-white/8">
                   {marketDrivers.map((driver) => {
-                    const team = TEAMS.find((t) => t.id === driver.teamId)!;
+                    const team = findTeam(driver.teamId);
+                    if (!team) return null;
                     const picked = selectedDrivers.includes(driver.id);
                     const pts = driverFantasyPointsMap[driver.id] ?? 0;
 
@@ -679,22 +845,45 @@ export function FantasyPage({
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#F5F7FA] truncate">
-                              {driver.name}
-                            </p>
+                            {onOpenDriver ? (
+                              <button
+                                type="button"
+                                onClick={() => onOpenDriver(driver.id)}
+                                className="text-sm font-semibold text-[#F5F7FA] hover:text-[#FF6B00] transition-colors truncate block text-left cursor-pointer"
+                              >
+                                {driver.name}
+                              </button>
+                            ) : (
+                              <p className="text-sm font-semibold text-[#F5F7FA] truncate">
+                                {driver.name}
+                              </p>
+                            )}
                             <p className="text-xs text-[#9AA3B2] truncate">
                               {team.name} · {driver.role}
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-5 shrink-0">
+                        <div className="flex items-center gap-4 shrink-0">
                           <span className="hidden sm:inline font-mono-num text-xs text-[#9AA3B2]">
                             {pts} pts
                           </span>
-                          <span className="font-mono-num text-sm font-semibold text-[#F5F7FA] w-16 text-right">
-                            ${driver.fantasyPrice.toFixed(1)}M
-                          </span>
+                          <div className="text-right min-w-[68px]">
+                            <span className="font-mono-num text-sm font-semibold text-[#F5F7FA] block leading-tight">
+                              ${getDriverPrice(driver).toFixed(1)}M
+                            </span>
+                            {(driverPrices?.[driver.id]?.delta ?? 0) !== 0 && (
+                              <span
+                                className={`font-mono-num text-[11px] font-semibold block leading-tight ${
+                                  (driverPrices?.[driver.id]?.delta ?? 0) > 0
+                                    ? 'text-[#34A853]'
+                                    : 'text-[#FF6B00]'
+                                }`}
+                              >
+                                {formatDelta(driverPrices?.[driver.id]?.delta ?? 0)}
+                              </span>
+                            )}
+                          </div>
                           <button
                             type="button"
                             onClick={() => toggleDriver(driver.id)}
@@ -750,16 +939,16 @@ export function FantasyPage({
                 </thead>
                 <tbody className="divide-y divide-white/8">
                   {rankedLeaderboard.map(({ entry, score }, idx) => {
-                    const ctor = getTeamById(entry.constructorId);
-                    const cap = getDriverById(entry.captainDriverId);
+                    const ctor = findTeam(entry.constructorId);
+                    const cap = findDriver(entry.captainDriverId);
                     const isMine = user?.uid === entry.ownerId;
                     const isExpanded = expandedOwnerId === entry.ownerId;
                     const squadCost = Number(
                       (
-                        entry.driverIds.reduce(
-                          (sum, dId) => sum + (getDriverById(dId)?.fantasyPrice ?? 0),
-                          0
-                        ) + (ctor?.fantasyPrice ?? 0)
+                        entry.driverIds.reduce((sum, dId) => {
+                          const d = findDriver(dId);
+                          return sum + (d ? getDriverPrice(d) : 0);
+                        }, 0) + (ctor ? getTeamPrice(ctor) : 0)
                       ).toFixed(1)
                     );
                     const budgetLeft = Number((FANTASY_BUDGET - squadCost).toFixed(1));
@@ -855,8 +1044,8 @@ export function FantasyPage({
 
                                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                                   {entry.driverIds.map((dId) => {
-                                    const drv = getDriverById(dId);
-                                    const drvTeam = drv ? getTeamById(drv.teamId) : undefined;
+                                    const drv = findDriver(dId);
+                                    const drvTeam = drv ? findTeam(drv.teamId) : undefined;
                                     const isCaptain = dId === entry.captainDriverId;
                                     const basePts = driverFantasyPointsMap[dId] ?? 0;
                                     const earnedPts = isCaptain ? basePts * 2 : basePts;
@@ -900,7 +1089,7 @@ export function FantasyPage({
 
                                         <div className="flex items-center justify-between text-xs pt-2 border-t border-white/8">
                                           <span className="font-mono-num text-[#9AA3B2]">
-                                            ${(drv?.fantasyPrice ?? 0).toFixed(1)}M
+                                            ${(drv ? getDriverPrice(drv) : 0).toFixed(1)}M
                                           </span>
                                           <span className="font-mono-num font-semibold text-[#F5F7FA]">
                                             {earnedPts} pts
@@ -933,7 +1122,7 @@ export function FantasyPage({
                                     </div>
                                     <div className="flex items-center justify-between text-xs pt-2 border-t border-white/8">
                                       <span className="font-mono-num text-[#9AA3B2]">
-                                        ${(ctor?.fantasyPrice ?? 0).toFixed(1)}M
+                                        ${(ctor ? getTeamPrice(ctor) : 0).toFixed(1)}M
                                       </span>
                                       <span className="font-mono-num font-semibold text-[#F5F7FA]">
                                         {ctorPts} pts

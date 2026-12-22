@@ -7,21 +7,24 @@
 - **Website:** https://dallara-spec-series.vercel.app/
 - **Platform & Car:** Gran Turismo 7 — Dallara SF23 Super Formula
 - **Current Release:** Season 1 (App: Beta version 1.2)
+- **Language:** British English (en-GB), with additional translated interface options
 - **Contact:** eonixsrt@gmail.com
 - **Source Repository:** https://github.com/eonixsrt-hub/DALLARA-SPEC-SERIES
 
 ## Championships
-- **DSS1 (Tier 1):** 12-round flagship Super Formula SF23 championship featuring sprint weekends, feature races, pole position and fastest lap points, official news bulletins, and live standings.
+- **DSS1 (Tier 1):** 12-round flagship Super Formula SF23 championship on Sundays featuring sprint weekends, feature races, pole position and fastest lap points, official news bulletins, and live standings.
 - **DSS2 (Tier 2):** 8-round Saturday championship (Suzuka to Yas Marina) designed for drivers below rating B, with its own teams, academy roster, calendar, standings, and Fantasy League.
 
-## Key Sections
-- **Home:** Next race countdown, latest paddock news, standings snapshots, constructors, upcoming rounds, followed drivers, and the Premium Member Package highlight.
-- **News:** Official championship bulletins, weekend previews, race reports, and technical updates published by league editors.
-- **Calendar & Results:** Full DSS1 (12-round) and DSS2 (8-round) calendars with `.ics` subscription feeds, Google Calendar links, and official race classifications.
-- **Teams & Drivers:** Full constructor profiles, driver rosters, roles, and followable favourites.
-- **Fantasy League (DSS1 & DSS2):** Build a squad inside a $100.0M salary cap (3 drivers + 1 constructor, plus a 2x Captain multiplier). Points calculate automatically from official race results, and managers can expand any public leaderboard row to inspect other players' full lineups.
+## Key Features & Sections
+- **Home:** Next race countdown, compact Driver of the Day voting strip, latest paddock news, standings snapshots, constructors, upcoming rounds, followed drivers, and the Premium Member Package highlight.
+- **Driver of the Day Voting:** Compact voting box on both the DSS1 home page and DSS2 overview where signed-in fans vote for the standout driver and watch live results update.
+- **News:** Official championship bulletins, weekend previews, race reports, and technical updates published by league editors with direct cover photo uploads.
+- **Calendar & Results:** Full DSS1 (12-round) and DSS2 (8-round) calendars featuring accurate circuit outlines (Circuit Gilles Villeneuve, Suzuka Long Course, Fuji Long Course, Barcelona No Chicane, Red Bull Ring, Brands Hatch GP, Spa-Francorchamps 24h, Monza with chicanes, Watkins Glen Long Course, Interlagos, Autopolis Long, and Yas Marina Bay GP), `.ics` calendar feeds, Google Calendar links, and official race classifications.
+- **Teams, Drivers & Career Cards:** Full constructor profiles, driver rosters, roles, followable favourites, and clickable Driver & Team Career Cards summarising career wins, podiums, poles, fastest laps, points, and titles.
+- **Head-to-Head & Season Archive:** Side-by-side driver comparison across qualifying, finishes, wins, podiums, poles, fastest laps, and points, plus a Season Archive / Hall of Fame for preserving completed championship seasons.
+- **Fantasy League (DSS1 & DSS2):** Build a squad inside a $100.0M salary cap (3 drivers + 1 constructor, plus a 2x Captain multiplier). Points calculate automatically from official race results, driver and constructor values shift dynamically as Market Movers after each round, and managers can expand any public leaderboard row to inspect other managers’ full lineups.
 - **Store & Sponsors:** Official championship store catalogue and sponsorship opportunities.
-- **Premium Member Package (VIP):** €3.00 membership (with currency conversions) offering insider intel, interview access, early event announcements, 25–30% store discounts, possible rewards, badges, and a VIP badge.
+- **Premium Member Package (VIP):** €3.00 membership (with live currency conversions) offering insider intel, interview access, early event announcements, 25–30% store discounts, possible rewards, badges, and a VIP badge.
 - **Regulations:** Complete sporting and technical rulebook covering DSS1 and DSS2.
-- **Settings:** Custom app & PWA install icon styles (Carbon Black, Racing Orange, Multi-Coloured, Pride Flag, Black Lives Matter), local username and avatar, device notification preferences, Dark/Light Mode, text scaling, and 176 searchable country/language options with crisp SVG flags.
+- **Settings:** Custom app and PWA install icon styles (Carbon Black, Racing Orange, Multi-Coloured, Pride Flag, Black Lives Matter), local username and avatar, device notification preferences, Dark/Light Mode, text scaling, and 176 searchable country/language options with crisp SVG flags.
 - **Bug Report Centre:** Signed-in issue reporting and tracking, plus a triage queue for the league owner and delegated editors.

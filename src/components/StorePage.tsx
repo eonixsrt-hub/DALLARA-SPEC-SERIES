@@ -1,6 +1,7 @@
 import { ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import { TEAMS } from '../data/leagueData';
+import { Team } from '../types/league';
 import { PageBanner } from './PageBanner';
 import { TeamLogo } from './TeamLogo';
 
@@ -12,7 +13,11 @@ const STORE_CATEGORIES: { id: StoreCategory; label: string }[] = [
   { id: 'accessories', label: 'ACCESSORIES' },
 ];
 
-export function StorePage() {
+interface StorePageProps {
+  teams?: Team[];
+}
+
+export function StorePage({ teams = TEAMS }: StorePageProps) {
   const [category, setCategory] = useState<StoreCategory>('all');
 
   return (
@@ -71,7 +76,7 @@ export function StorePage() {
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {TEAMS.map((team) => (
+            {teams.map((team) => (
               <div
                 key={team.id}
                 className="border border-white/10 bg-[#12141A] rounded-md p-4 flex flex-col items-center text-center gap-3"

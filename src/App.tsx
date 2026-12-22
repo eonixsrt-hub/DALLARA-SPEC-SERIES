@@ -19,7 +19,12 @@ import {
 } from './components/ArticleModals';
 import { BugReportPage } from './components/BugReportPage';
 import { CalendarPage } from './components/CalendarPage';
-import { D2Page } from './components/D2Page';
+import {
+  CareerCardModal,
+  CareerDriverView,
+  CareerTeamView,
+} from './components/CareerCardModal';
+import { D2Page, D2Tab } from './components/D2Page';
 import { EditorEntry, EditorsModal } from './components/EditorsModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FantasyPage } from './components/FantasyPage';
@@ -30,12 +35,19 @@ import { NewsPage } from './components/NewsPage';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { RaceDetailModal } from './components/RaceDetailModal';
 import { RegulationsPage } from './components/RegulationsPage';
+import { SecretPaddock } from './components/SecretPaddock';
 import { SettingsPage } from './components/SettingsPage';
 import { SponsorsPage } from './components/SponsorsPage';
 import { StorePage } from './components/StorePage';
+import {
+  SaveDriverInput,
+  SaveTeamInput,
+  TeamEditorModal,
+} from './components/TeamEditorModal';
 import { TeamsPage, TeamsViewTab } from './components/TeamsPage';
 import { TopBar } from './components/TopBar';
-import { DEFAULT_NEWS, DEFAULT_RESULTS } from './data/leagueData';
+import { D2_CALENDAR } from './data/d2Data';
+import { CALENDAR, DEFAULT_NEWS, DEFAULT_RESULTS } from './data/leagueData';
 import { useFollowedDrivers } from './hooks/useFollowedDrivers';
 import { useUserSettings } from './hooks/useUserSettings';
 import {
@@ -47,7 +59,19 @@ import {
   signOutUser,
   testConnection,
 } from './lib/firebase';
-import { computeStandings } from './lib/scoring';
+import {
+  LeagueDriverOverride,
+  LeagueTeamOverride,
+  mergeD1Roster,
+  mergeD2Roster,
+} from './lib/roster';
+import {
+  computeD2Standings,
+  computeDriverCareer,
+  computeDynamicFantasyPrices,
+  computeStandings,
+  computeTeamCareer,
+} from './lib/scoring';
 import {
   ADMIN_EMAIL,
   APP_VERSION,
@@ -55,6 +79,7 @@ import {
   BugReport,
   BugSeverity,
   BugStatus,
+  DotdVote,
   FantasyTeam,
   ImageKey,
   NewsArticle,
@@ -62,6 +87,7 @@ import {
   PageRoute,
   RaceResult,
   RaceRound,
+  SeasonArchive,
   TierMode,
 } from './types/league';
 
@@ -80,6 +106,10 @@ function AppInner() {
   const [d2RaceResults, setD2RaceResults] = useState<RaceResult[]>([]);
   const [d2Leaderboard, setD2Leaderboard] = useState<FantasyTeam[]>([]);
   const [d2MySquad, setD2MySquad] = useState<FantasyTeam | null>(null);
+  const [teamOverrides, setTeamOverrides] = useState<LeagueTeamOverride[]>([]);
+  const [driverOverrides, setDriverOverrides] = useState<LeagueDriverOverride[]>([]);
+  const [dotdVotes, setDotdVotes] = useState<DotdVote[]>([]);
+  const [seasonArchives, setSeasonArchives] = useState<SeasonArchive[]>([]);
   const [bugReports, setBugReports] = useState<BugReport[]>([]);
   const [bugReportsLoading, setBugReportsLoading] = useState(false);
 
@@ -95,13 +125,27 @@ function AppInner() {
   const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(
     null
   );
+  const [careerModal, setCareerModal] = useState<{
+    tier: TierMode;
+    mode: 'driver' | 'team';
+    id: string;
+  } | null>(null);
+  const [teamsSubTabOverride, setTeamsSubTabOverride] = useState<'h2h' | 'archive' | null>(null);
+  const [d2RequestedTab, setD2RequestedTab] = useState<D2Tab | null>(null);
+  const [initialH2HDriverId, setInitialH2HDriverId] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [editorsOpen, setEditorsOpen] = useState(false);
+  const [teamEditorOpen, setTeamEditorOpen] = useState(false);
+  const [teamEditorTier, setTeamEditorTier] = useState<TierMode>('d1');
   const [editors, setEditors] = useState<EditorEntry[]>([]);
   const [editorsLoading, setEditorsLoading] = useState(false);
   const [pendingTeamFilter, setPendingTeamFilter] = useState<string | null>(
     null
   );
+  const [pitWallOpen, setPitWallOpen] = useState(false);
+  const [lightsFlashSignal, setLightsFlashSignal] = useState(0);
+  const [radioSignal, setRadioSignal] = useState(0);
+  const [confettiSignal, setConfettiSignal] = useState(0);
 
   const isOwnerAccount = useMemo(() => {
     if (!user?.emailVerified) return false;
@@ -278,12 +322,88 @@ function AppInner() {
       }
     };
 
+    const loadTeamOverrides = async () => {
+      try {
+        const teamQuery = query(
+          collection(db, 'leagueTeams'),
+          where('tier', 'in', ['d1', 'd2']),
+          limit(60)
+        );
+        const snap = await getDocs(teamQuery);
+        const items: LeagueTeamOverride[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as LeagueTeamOverride);
+        });
+        setTeamOverrides(items);
+      } catch (error) {
+        console.warn('Could not load leagueTeams:', error);
+      }
+    };
+
+    const loadDriverOverrides = async () => {
+      try {
+        const drvQuery = query(
+          collection(db, 'leagueDrivers'),
+          where('tier', 'in', ['d1', 'd2']),
+          limit(120)
+        );
+        const snap = await getDocs(drvQuery);
+        const items: LeagueDriverOverride[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as LeagueDriverOverride);
+        });
+        setDriverOverrides(items);
+      } catch (error) {
+        console.warn('Could not load leagueDrivers:', error);
+      }
+    };
+
+    const loadDotdVotes = async () => {
+      try {
+        const voteQuery = query(
+          collection(db, 'dotdVotes'),
+          where('tier', 'in', ['d1', 'd2']),
+          limit(200)
+        );
+        const snap = await getDocs(voteQuery);
+        const items: DotdVote[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as DotdVote);
+        });
+        setDotdVotes(items);
+      } catch (error) {
+        console.warn('Could not load dotdVotes:', error);
+      }
+    };
+
+    const loadSeasonArchives = async () => {
+      try {
+        const archQuery = query(
+          collection(db, 'seasonArchives'),
+          where('tier', 'in', ['d1', 'd2']),
+          limit(30)
+        );
+        const snap = await getDocs(archQuery);
+        const items: SeasonArchive[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as SeasonArchive);
+        });
+        setSeasonArchives(items);
+      } catch (error) {
+        console.warn('Could not load seasonArchives:', error);
+      }
+    };
+
     await Promise.allSettled([
       loadNews(),
       loadResults(),
       loadLeaderboard(),
       loadD2Results(),
       loadD2Leaderboard(),
+      loadTeamOverrides(),
+      loadDriverOverrides(),
+      loadDotdVotes(),
+      loadSeasonArchives(),
     ]);
   }, []);
 
@@ -411,9 +531,34 @@ function AppInner() {
     );
   }, [mergedResults]);
 
+  const d1Roster = useMemo(
+    () => mergeD1Roster(teamOverrides, driverOverrides),
+    [teamOverrides, driverOverrides]
+  );
+
+  const d2Roster = useMemo(
+    () => mergeD2Roster(teamOverrides, driverOverrides),
+    [teamOverrides, driverOverrides]
+  );
+
   const standings = useMemo(
-    () => computeStandings(mergedResults),
-    [mergedResults]
+    () => computeStandings(mergedResults, d1Roster.teams, d1Roster.drivers),
+    [mergedResults, d1Roster]
+  );
+
+  const d1Prices = useMemo(
+    () => computeDynamicFantasyPrices(mergedResults, d1Roster.drivers, d1Roster.teams, CALENDAR),
+    [mergedResults, d1Roster]
+  );
+
+  const d2Standings = useMemo(
+    () => computeD2Standings(d2RaceResults, d2Roster.teams, d2Roster.drivers),
+    [d2RaceResults, d2Roster]
+  );
+
+  const d2Prices = useMemo(
+    () => computeDynamicFantasyPrices(d2RaceResults, d2Roster.drivers, d2Roster.teams, D2_CALENDAR),
+    [d2RaceResults, d2Roster]
   );
 
   const handleSignIn = async () => {
@@ -825,20 +970,490 @@ function AppInner() {
     }
   };
 
+  const handleOpenTeamEditor = useCallback(
+    (targetTier?: TierMode) => {
+      if (!isAdmin) return;
+      setTeamEditorTier(targetTier ?? tier);
+      setTeamEditorOpen(true);
+    },
+    [isAdmin, tier]
+  );
+
+  const handleSaveTeamOverride = async (payload: SaveTeamInput) => {
+    if (!user || !isAdmin) return;
+    const path = `leagueTeams/${payload.entryId}`;
+    const ref = doc(db, 'leagueTeams', payload.entryId);
+    let docExists = false;
+    const cleanFields = {
+      name: payload.name,
+      shortName: payload.shortName,
+      primaryColor: payload.primaryColor,
+      secondaryColor: payload.secondaryColor,
+      tertiaryColor: payload.tertiaryColor || '',
+      colorLabels: payload.colorLabels,
+      engineSpec: payload.engineSpec,
+      base: payload.base,
+      teamType: payload.teamType,
+      description: payload.description,
+      logoUrl: payload.logoUrl,
+      fantasyPrice: payload.fantasyPrice,
+      active: payload.active,
+      updatedBy: user.uid,
+    };
+    try {
+      const snap = await getDoc(ref);
+      docExists = snap.exists();
+      if (docExists) {
+        await updateDoc(ref, {
+          ...cleanFields,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          entryId: payload.entryId,
+          tier: payload.tier,
+          teamId: payload.teamId,
+          ...cleanFields,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const nextLocal: LeagueTeamOverride = {
+        entryId: payload.entryId,
+        tier: payload.tier,
+        teamId: payload.teamId,
+        ...cleanFields,
+      };
+      setTeamOverrides((prev) => {
+        const others = prev.filter((item) => item.entryId !== payload.entryId);
+        return [...others, nextLocal];
+      });
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
+        path
+      );
+    }
+  };
+
+  const handleDeleteTeamOverride = async (entryId: string) => {
+    if (!user || !isAdmin) return;
+    const path = `leagueTeams/${entryId}`;
+    try {
+      await deleteDoc(doc(db, 'leagueTeams', entryId));
+      setTeamOverrides((prev) => prev.filter((item) => item.entryId !== entryId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  };
+
+  const handleSaveDriverOverride = async (payload: SaveDriverInput) => {
+    if (!user || !isAdmin) return;
+    const path = `leagueDrivers/${payload.entryId}`;
+    const ref = doc(db, 'leagueDrivers', payload.entryId);
+    let docExists = false;
+    const cleanFields = {
+      teamId: payload.teamId,
+      name: payload.name,
+      shortCode: payload.shortCode,
+      number: payload.number,
+      role: payload.role,
+      fantasyPrice: payload.fantasyPrice,
+      nationality: payload.nationality,
+      chassis: payload.chassis,
+      academyAffiliation: payload.academyAffiliation,
+      active: payload.active,
+      updatedBy: user.uid,
+    };
+    try {
+      const snap = await getDoc(ref);
+      docExists = snap.exists();
+      if (docExists) {
+        await updateDoc(ref, {
+          ...cleanFields,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          entryId: payload.entryId,
+          tier: payload.tier,
+          driverId: payload.driverId,
+          ...cleanFields,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const nextLocal: LeagueDriverOverride = {
+        entryId: payload.entryId,
+        tier: payload.tier,
+        driverId: payload.driverId,
+        ...cleanFields,
+      };
+      setDriverOverrides((prev) => {
+        const others = prev.filter((item) => item.entryId !== payload.entryId);
+        return [...others, nextLocal];
+      });
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
+        path
+      );
+    }
+  };
+
+  const handleDeleteDriverOverride = async (entryId: string) => {
+    if (!user || !isAdmin) return;
+    const path = `leagueDrivers/${entryId}`;
+    try {
+      await deleteDoc(doc(db, 'leagueDrivers', entryId));
+      setDriverOverrides((prev) => prev.filter((item) => item.entryId !== entryId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  };
+
+  const handleVoteDotd = async (targetTier: TierMode, roundId: string, driverId: string) => {
+    if (!user?.emailVerified) return;
+    const voteKey = `${targetTier}_${roundId}_${user.uid}`;
+    const path = `dotdVotes/${voteKey}`;
+    const ref = doc(db, 'dotdVotes', voteKey);
+    let docExists = false;
+    try {
+      const snap = await getDoc(ref);
+      docExists = snap.exists();
+      if (docExists) {
+        await updateDoc(ref, {
+          driverId,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          voteKey,
+          tier: targetTier,
+          roundId,
+          voterId: user.uid,
+          driverId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const nextVote: DotdVote = {
+        voteKey,
+        tier: targetTier,
+        roundId,
+        voterId: user.uid,
+        driverId,
+      };
+      setDotdVotes((prev) => {
+        const others = prev.filter((v) => v.voteKey !== voteKey);
+        return [...others, nextVote];
+      });
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
+        path
+      );
+    }
+  };
+
+  const handleSaveArchive = async (payload: {
+    id: string;
+    tier: TierMode;
+    seasonLabel: string;
+    yearLabel: string;
+    roundsCompleted: number;
+    notes: string;
+    topDrivers: {
+      driverId: string;
+      name: string;
+      teamName: string;
+      points: number;
+      wins: number;
+      podiums: number;
+      poles: number;
+    }[];
+    topConstructors: {
+      teamId: string;
+      name: string;
+      points: number;
+      wins: number;
+      podiums: number;
+      poles: number;
+    }[];
+  }) => {
+    if (!user || !isAdmin) return;
+    const path = `seasonArchives/${payload.id}`;
+    const ref = doc(db, 'seasonArchives', payload.id);
+    const champDriver = payload.topDrivers[0];
+    const champConstructor = payload.topConstructors[0];
+    const championFields = {
+      championDriverId: champDriver?.driverId || '',
+      championDriverName: champDriver?.name || 'TBC',
+      championDriverTeam: champDriver?.teamName || '',
+      championDriverPoints: champDriver?.points ?? 0,
+      championDriverWins: champDriver?.wins ?? 0,
+      championConstructorId: champConstructor?.teamId || '',
+      championConstructorName: champConstructor?.name || 'TBC',
+      championConstructorPoints: champConstructor?.points ?? 0,
+      championConstructorWins: champConstructor?.wins ?? 0,
+    };
+    let docExists = false;
+    try {
+      const snap = await getDoc(ref);
+      docExists = snap.exists();
+      if (docExists) {
+        await updateDoc(ref, {
+          seasonLabel: payload.seasonLabel,
+          yearLabel: payload.yearLabel,
+          roundsCompleted: payload.roundsCompleted,
+          ...championFields,
+          notes: payload.notes,
+          topDrivers: payload.topDrivers,
+          topConstructors: payload.topConstructors,
+          archivedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          ...payload,
+          ...championFields,
+          archivedBy: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const nextArchive: SeasonArchive = {
+        ...payload,
+        ...championFields,
+        archivedBy: user.uid,
+      };
+      setSeasonArchives((prev) => {
+        const others = prev.filter((a) => a.id !== payload.id);
+        return [nextArchive, ...others];
+      });
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
+        path
+      );
+    }
+  };
+
+  const handleDeleteArchive = async (archiveId: string) => {
+    if (!user || !isAdmin) return;
+    const path = `seasonArchives/${archiveId}`;
+    try {
+      await deleteDoc(doc(db, 'seasonArchives', archiveId));
+      setSeasonArchives((prev) => prev.filter((a) => a.id !== archiveId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  };
+
   const handleSelectTeam = (teamId: string) => {
+    setTeamsSubTabOverride(null);
     setPendingTeamFilter(teamId);
     setActivePage('drivers');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenCareerDriver = useCallback((targetTier: TierMode, driverId: string) => {
+    setCareerModal({ tier: targetTier, mode: 'driver', id: driverId });
+  }, []);
+
+  const handleOpenCareerTeam = useCallback((targetTier: TierMode, teamId: string) => {
+    setCareerModal({ tier: targetTier, mode: 'team', id: teamId });
+  }, []);
+
+  const handleCompareFromCareer = useCallback(
+    (targetTier: TierMode, driverId: string) => {
+      setCareerModal(null);
+      setInitialH2HDriverId(driverId);
+      if (targetTier === 'd2') {
+        setTier('d2');
+        setD2RequestedTab('h2h');
+      } else {
+        setTier('d1');
+        setTeamsSubTabOverride('h2h');
+        setActivePage('drivers');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    []
+  );
+
+  const careerCardData = useMemo(() => {
+    if (!careerModal) return null;
+    const isD2 = careerModal.tier === 'd2';
+    const targetResults = isD2 ? d2RaceResults : mergedResults;
+    const targetRounds = isD2 ? D2_CALENDAR : CALENDAR;
+    const targetPrices = isD2 ? d2Prices : d1Prices;
+    const targetDriverPoints = isD2 ? d2Standings.driverPointsMap : standings.driverPointsMap;
+
+    if (careerModal.mode === 'driver') {
+      if (isD2) {
+        const drv = d2Roster.drivers.find((d) => d.id === careerModal.id);
+        const tm = drv ? d2Roster.teams.find((t) => t.id === drv.teamId) : undefined;
+        if (!drv || !tm) return null;
+        const driverView: CareerDriverView = {
+          id: drv.id,
+          name: drv.name,
+          number: drv.number,
+          role: drv.role,
+          teamId: tm.id,
+          teamName: tm.name,
+          primaryColor: tm.primaryColor,
+          secondaryColor: tm.secondaryColor,
+          nationality: 'DSS2 Grid',
+          chassis: 'Dallara SF23',
+        };
+        return {
+          mode: 'driver' as const,
+          tier: 'd2' as TierMode,
+          driver: driverView,
+          team: null,
+          driverCareer: computeDriverCareer(drv.id, targetResults, targetRounds),
+          teamCareer: null,
+          teamRoster: [],
+          priceQuote: targetPrices.driverPrices[drv.id] || null,
+        };
+      }
+      const drv = d1Roster.drivers.find((d) => d.id === careerModal.id);
+      const tm = drv ? d1Roster.teams.find((t) => t.id === drv.teamId) : undefined;
+      if (!drv || !tm) return null;
+      const driverView: CareerDriverView = {
+        id: drv.id,
+        name: drv.name,
+        number: drv.number,
+        role: drv.role,
+        teamId: tm.id,
+        teamName: tm.name,
+        primaryColor: tm.primaryColor,
+        secondaryColor: tm.secondaryColor,
+        nationality: drv.nationality,
+        chassis: drv.chassis,
+      };
+      return {
+        mode: 'driver' as const,
+        tier: 'd1' as TierMode,
+        driver: driverView,
+        team: null,
+        driverCareer: computeDriverCareer(drv.id, targetResults, targetRounds),
+        teamCareer: null,
+        teamRoster: [],
+        priceQuote: targetPrices.driverPrices[drv.id] || null,
+      };
+    }
+
+    if (isD2) {
+      const tm = d2Roster.teams.find((t) => t.id === careerModal.id);
+      if (!tm) return null;
+      const roster = d2Roster.drivers.filter((d) => d.teamId === tm.id);
+      const teamView: CareerTeamView = {
+        id: tm.id,
+        name: tm.name,
+        shortName: tm.shortName,
+        primaryColor: tm.primaryColor,
+        secondaryColor: tm.secondaryColor,
+        colorLabels: tm.type,
+        engineSpec: 'Dallara SF23 Spec',
+        base: 'DSS2 Championship',
+        description: `${tm.type} competing in the 8-round Dallara 2 championship.`,
+        logoUrl: tm.logoUrl,
+      };
+      return {
+        mode: 'team' as const,
+        tier: 'd2' as TierMode,
+        driver: null,
+        team: teamView,
+        driverCareer: null,
+        teamCareer: computeTeamCareer(
+          tm.id,
+          d2Roster.drivers,
+          targetResults,
+          targetRounds
+        ),
+        teamRoster: roster.map((d) => ({
+          id: d.id,
+          name: d.name,
+          number: d.number,
+          role: d.role,
+          points: targetDriverPoints[d.id] ?? 0,
+        })),
+        priceQuote: targetPrices.teamPrices[tm.id] || null,
+      };
+    }
+
+    const tm = d1Roster.teams.find((t) => t.id === careerModal.id);
+    if (!tm) return null;
+    const roster = d1Roster.drivers.filter((d) => d.teamId === tm.id);
+    const teamView: CareerTeamView = {
+      id: tm.id,
+      name: tm.name,
+      shortName: tm.shortName,
+      primaryColor: tm.primaryColor,
+      secondaryColor: tm.secondaryColor,
+      tertiaryColor: tm.tertiaryColor,
+      colorLabels: tm.colorLabels,
+      engineSpec: tm.engineSpec,
+      base: tm.base,
+      description: tm.description,
+      logoUrl: tm.logoUrl,
+    };
+    return {
+      mode: 'team' as const,
+      tier: 'd1' as TierMode,
+      driver: null,
+      team: teamView,
+      driverCareer: null,
+      teamCareer: computeTeamCareer(
+        tm.id,
+        d1Roster.drivers,
+        targetResults,
+        targetRounds
+      ),
+      teamRoster: roster.map((d) => ({
+        id: d.id,
+        name: d.name,
+        number: d.number,
+        role: d.role,
+        points: targetDriverPoints[d.id] ?? 0,
+      })),
+      priceQuote: targetPrices.teamPrices[tm.id] || null,
+    };
+  }, [
+    careerModal,
+    d1Roster,
+    d2Roster,
+    mergedResults,
+    d2RaceResults,
+    d1Prices,
+    d2Prices,
+    standings.driverPointsMap,
+    d2Standings.driverPointsMap,
+  ]);
+
   const teamsRouteTab: TeamsViewTab =
-    activePage === 'standings'
+    teamsSubTabOverride ??
+    (activePage === 'standings'
       ? 'standings'
       : activePage === 'drivers'
       ? 'drivers'
-      : 'constructors';
+      : 'constructors');
 
   const handleChangeTeamsTab = (tab: TeamsViewTab) => {
+    if (tab === 'h2h' || tab === 'archive') {
+      setTeamsSubTabOverride(tab);
+      if (activePage !== 'teams' && activePage !== 'drivers' && activePage !== 'standings') {
+        setActivePage('teams');
+      }
+      return;
+    }
+    setTeamsSubTabOverride(null);
     if (tab === 'standings') setActivePage('standings');
     else if (tab === 'drivers') setActivePage('drivers');
     else setActivePage('teams');
@@ -849,7 +1464,10 @@ function AppInner() {
       <OfflineIndicator />
       <TopBar
         activePage={activePage}
-        onNavigate={setActivePage}
+        onNavigate={(page) => {
+          setTeamsSubTabOverride(null);
+          setActivePage(page);
+        }}
         tier={tier}
         onChangeTier={(nextTier) => {
           setTier(nextTier);
@@ -873,8 +1491,11 @@ function AppInner() {
         avatarUrl={settings.avatarUrl}
         language={settings.language}
         onOpenEditors={handleOpenEditors}
+        onOpenTeamEditor={() => handleOpenTeamEditor(tier)}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
+        onSecretPitWall={() => setPitWallOpen(true)}
+        onSecretCodebreaker={() => setConfettiSignal((n) => n + 1)}
       />
 
       <main className="flex-1">
@@ -886,11 +1507,24 @@ function AppInner() {
         activePage !== 'settings' &&
         activePage !== 'bugs' ? (
           <D2Page
+            d2Teams={d2Roster.teams}
+            d2Drivers={d2Roster.drivers}
+            onOpenTeamEditor={() => handleOpenTeamEditor('d2')}
             user={user}
             isAdmin={isAdmin}
             d2Results={d2RaceResults}
             d2MySquad={d2MySquad}
             d2Leaderboard={d2Leaderboard}
+            dotdVotes={dotdVotes}
+            archives={seasonArchives}
+            requestedTab={d2RequestedTab}
+            onClearRequestedTab={() => setD2RequestedTab(null)}
+            initialH2HDriverId={initialH2HDriverId}
+            onVoteDotd={(roundId, driverId) => handleVoteDotd('d2', roundId, driverId)}
+            onSaveArchive={handleSaveArchive}
+            onDeleteArchive={handleDeleteArchive}
+            onOpenDriver={(driverId) => handleOpenCareerDriver('d2', driverId)}
+            onOpenTeam={(teamId) => handleOpenCareerTeam('d2', teamId)}
             onSignIn={handleSignIn}
             onSaveD2Result={handleSaveD2RaceResult}
             onSaveD2Squad={handleSaveD2Squad}
@@ -921,22 +1555,32 @@ function AppInner() {
           <>
             {activePage === 'home' && (
               <HomePage
+                teams={d1Roster.teams}
+                drivers={d1Roster.drivers}
                 news={allNews}
                 driverStandings={standings.driverStandings}
                 constructorStandings={standings.constructorStandings}
                 completedRoundIds={completedRoundIds}
                 followedDriverIds={followedIds}
                 language={settings.language}
+                user={user}
+                dotdVotes={dotdVotes}
+                onSignIn={handleSignIn}
+                onVoteDotd={(roundId, driverId) => handleVoteDotd('d1', roundId, driverId)}
                 onToggleFollow={toggleFollow}
                 onNavigate={setActivePage}
                 onOpenRound={setSelectedRound}
                 onOpenArticle={setSelectedArticle}
                 onSelectTeam={handleSelectTeam}
+                onOpenDriver={(driverId) => handleOpenCareerDriver('d1', driverId)}
+                onOpenTeam={(teamId) => handleOpenCareerTeam('d1', teamId)}
               />
             )}
 
             {activePage === 'calendar' && (
               <CalendarPage
+                teams={d1Roster.teams}
+                drivers={d1Roster.drivers}
                 resultsByRound={resultsByRound}
                 onOpenRound={setSelectedRound}
               />
@@ -955,18 +1599,31 @@ function AppInner() {
               activePage === 'drivers' ||
               activePage === 'standings') && (
               <TeamsPage
+                teams={d1Roster.teams}
+                drivers={d1Roster.drivers}
+                isAdmin={isAdmin}
+                onOpenTeamEditor={() => handleOpenTeamEditor('d1')}
                 driverStandings={standings.driverStandings}
                 constructorStandings={standings.constructorStandings}
                 activeTab={teamsRouteTab}
                 onChangeTab={handleChangeTeamsTab}
                 initialTeamFilter={pendingTeamFilter}
                 onClearInitialTeam={() => setPendingTeamFilter(null)}
+                initialH2HDriverId={initialH2HDriverId}
+                results={mergedResults}
+                rounds={CALENDAR}
+                archives={seasonArchives}
+                roundsCompleted={completedRoundIds.size}
+                onSaveArchive={handleSaveArchive}
+                onDeleteArchive={handleDeleteArchive}
+                onOpenDriver={(driverId) => handleOpenCareerDriver('d1', driverId)}
+                onOpenTeam={(teamId) => handleOpenCareerTeam('d1', teamId)}
                 isFollowing={isFollowing}
                 onToggleFollow={toggleFollow}
               />
             )}
 
-            {activePage === 'store' && <StorePage />}
+            {activePage === 'store' && <StorePage teams={d1Roster.teams} />}
 
             {activePage === 'sponsors' && <SponsorsPage />}
 
@@ -1009,11 +1666,20 @@ function AppInner() {
 
             {activePage === 'fantasy' && (
               <FantasyPage
+                teams={d1Roster.teams}
+                drivers={d1Roster.drivers}
                 user={user}
                 mySquad={mySquad}
                 leaderboard={leaderboard}
                 driverFantasyPointsMap={standings.driverFantasyPointsMap}
                 constructorFantasyPointsMap={standings.constructorFantasyPointsMap}
+                driverPrices={d1Prices.driverPrices}
+                teamPrices={d1Prices.teamPrices}
+                topRisers={d1Prices.topRisers}
+                topDrops={d1Prices.topDrops}
+                classifiedCount={d1Prices.classifiedCount}
+                onOpenDriver={(driverId) => handleOpenCareerDriver('d1', driverId)}
+                onOpenTeam={(teamId) => handleOpenCareerTeam('d1', teamId)}
                 onSignIn={handleSignIn}
                 onSaveSquad={handleSaveSquad}
                 onDeleteSquad={handleDeleteSquad}
@@ -1039,9 +1705,13 @@ function AppInner() {
           setActivePage(page);
         }}
         language={settings.language}
+        onSecretRadio={() => setRadioSignal((n) => n + 1)}
+        onSecretLights={() => setLightsFlashSignal((n) => n + 1)}
       />
 
       <RaceDetailModal
+        teams={d1Roster.teams}
+        drivers={d1Roster.drivers}
         round={selectedRound}
         result={selectedRound ? resultsByRound[selectedRound.id] : undefined}
         isAdmin={isAdmin}
@@ -1076,6 +1746,58 @@ function AppInner() {
           onRemoveEditor={handleRemoveEditor}
         />
       )}
+
+      {teamEditorOpen && isAdmin && (
+        <TeamEditorModal
+          open={teamEditorOpen}
+          initialTier={teamEditorTier}
+          d1Teams={d1Roster.teams}
+          d1Drivers={d1Roster.drivers}
+          d2Teams={d2Roster.teams}
+          d2Drivers={d2Roster.drivers}
+          teamOverrides={teamOverrides}
+          driverOverrides={driverOverrides}
+          onClose={() => setTeamEditorOpen(false)}
+          onSaveTeam={handleSaveTeamOverride}
+          onDeleteTeamOverride={handleDeleteTeamOverride}
+          onSaveDriver={handleSaveDriverOverride}
+          onDeleteDriverOverride={handleDeleteDriverOverride}
+        />
+      )}
+
+      <CareerCardModal
+        mode={careerCardData?.mode || null}
+        driver={careerCardData?.driver || null}
+        team={careerCardData?.team || null}
+        driverCareer={careerCardData?.driverCareer || null}
+        teamCareer={careerCardData?.teamCareer || null}
+        teamRoster={careerCardData?.teamRoster || []}
+        priceQuote={careerCardData?.priceQuote || null}
+        isFollowing={
+          careerCardData?.driver ? isFollowing(careerCardData.driver.id) : false
+        }
+        onToggleFollow={toggleFollow}
+        onSelectDriver={(driverId) => {
+          if (careerCardData) {
+            setCareerModal({ tier: careerCardData.tier, mode: 'driver', id: driverId });
+          }
+        }}
+        onCompareDriver={(driverId) => {
+          if (careerCardData) {
+            handleCompareFromCareer(careerCardData.tier, driverId);
+          }
+        }}
+        onClose={() => setCareerModal(null)}
+      />
+
+      <SecretPaddock
+        open={pitWallOpen}
+        onOpen={() => setPitWallOpen(true)}
+        onClose={() => setPitWallOpen(false)}
+        lightsFlashSignal={lightsFlashSignal}
+        radioSignal={radioSignal}
+        confettiSignal={confettiSignal}
+      />
     </div>
   );
 }

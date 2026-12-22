@@ -1,8 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { LEAGUE_IMAGES } from '../data/leagueData';
 import { NewsArticle, NewsCategory } from '../types/league';
-import { resolveArticleImage } from './ArticleModals';
+import { ArticleImagePlaceholder, resolveArticleImage } from './ArticleModals';
 import { PageBanner } from './PageBanner';
 
 interface NewsPageProps {
@@ -28,6 +27,7 @@ export function NewsPage({
   onCreateArticle,
 }: NewsPageProps) {
   const [category, setCategory] = useState<'All' | NewsCategory>('All');
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const filtered = articles.filter((a) =>
     category === 'All' ? true : a.category === category
@@ -75,7 +75,7 @@ export function NewsPage({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="border border-white/10 bg-[#12141A] rounded-md p-12 text-center">
+          <div className="border border-white/10 bg-[#12141A] rounded-sm p-12 text-center">
             <p className="font-display-italic text-2xl uppercase text-[#F5F7FA] mb-2">
               {articles.length === 0
                 ? 'No Articles Published Yet'
@@ -93,18 +93,37 @@ export function NewsPage({
           <div className="space-y-6">
             {lead && (
               <article
+                role="button"
+                tabIndex={0}
                 onClick={() => onOpenArticle(lead)}
-                className="group cursor-pointer f1-panel-bg border border-white/12 rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors grid grid-cols-1 lg:grid-cols-12"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpenArticle(lead);
+                  }
+                }}
+                className="group cursor-pointer f1-panel-bg border border-white/12 rounded-sm overflow-hidden hover:border-[#FF6B00]/60 transition-colors grid grid-cols-1 lg:grid-cols-12"
               >
                 <div className="lg:col-span-5 aspect-[16/10] lg:aspect-auto bg-[#0A0B0E] overflow-hidden">
-                  <img
-                    src={resolveArticleImage(lead)}
-                    alt={lead.title}
-                    onError={(e) => {
-                      e.currentTarget.src = LEAGUE_IMAGES[lead.imageKey] || LEAGUE_IMAGES.paddock_launch;
-                    }}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  />
+                  {(() => {
+                    const src = resolveArticleImage(lead);
+                    if (src && !failedImages[lead.id]) {
+                      return (
+                        <img
+                          src={src}
+                          alt={lead.title}
+                          onError={() =>
+                            setFailedImages((prev) => ({
+                              ...prev,
+                              [lead.id]: true,
+                            }))
+                          }
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                      );
+                    }
+                    return <ArticleImagePlaceholder />;
+                  })()}
                 </div>
                 <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-3">
@@ -137,18 +156,37 @@ export function NewsPage({
                 {rest.map((article) => (
                   <article
                     key={article.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => onOpenArticle(article)}
-                    className="group cursor-pointer flex flex-col border border-white/10 bg-[#12141A] rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onOpenArticle(article);
+                      }
+                    }}
+                    className="group cursor-pointer flex flex-col border border-white/10 bg-[#12141A] rounded-sm overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
                   >
                     <div className="aspect-[16/9] bg-[#0A0B0E] overflow-hidden border-b border-white/8">
-                      <img
-                        src={resolveArticleImage(article)}
-                        alt={article.title}
-                        onError={(e) => {
-                          e.currentTarget.src = LEAGUE_IMAGES[article.imageKey] || LEAGUE_IMAGES.paddock_launch;
-                        }}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
+                      {(() => {
+                        const src = resolveArticleImage(article);
+                        if (src && !failedImages[article.id]) {
+                          return (
+                            <img
+                              src={src}
+                              alt={article.title}
+                              onError={() =>
+                                setFailedImages((prev) => ({
+                                  ...prev,
+                                  [article.id]: true,
+                                }))
+                              }
+                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                            />
+                          );
+                        }
+                        return <ArticleImagePlaceholder compact />;
+                      })()}
                     </div>
                     <div className="p-6 flex flex-col flex-1">
                       <div className="flex items-center gap-2 text-xs text-[#9AA3B2] mb-3">

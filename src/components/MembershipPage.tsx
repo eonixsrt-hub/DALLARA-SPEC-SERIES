@@ -133,8 +133,8 @@ export function MembershipPage() {
             </span>
           </div>
 
-          <div className="border border-[#FF6B00]/45 bg-[#0E0F14] rounded-md overflow-hidden">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#FF6B00] via-[#F59E0B] to-[#FF6B00]" />
+          <div className="border border-white/12 bg-[#0E1015] rounded-sm overflow-hidden">
+            <div className="h-1 w-full bg-[#FF6B00]" />
 
             <div className="grid grid-cols-1 lg:grid-cols-12">
               {/* Left: Package Overview & Perks */}
@@ -300,10 +300,10 @@ export function MembershipPage() {
           aria-labelledby="membership-modal-title"
         >
           <div
-            className="w-full max-w-lg bg-[#12141A] border border-white/15 rounded-md overflow-hidden shadow-2xl"
+            className="w-full max-w-lg bg-[#12141A] border border-white/15 rounded-sm overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#FF6B00] to-[#F59E0B]" />
+            <div className="h-1 w-full bg-[#FF6B00]" />
             <div className="p-6 space-y-5">
               <div className="flex items-start justify-between gap-4">
                 <div>

@@ -1,30 +1,90 @@
-import { Star } from 'lucide-react';
+import { Pencil, Star } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { DRIVERS, TEAMS } from '../data/leagueData';
-import { ConstructorStanding, DriverStanding } from '../types/league';
+import { CALENDAR, DRIVERS, TEAMS } from '../data/leagueData';
+import { RoundRef } from '../lib/scoring';
+import {
+  ConstructorStanding,
+  Driver,
+  DriverStanding,
+  RaceResult,
+  SeasonArchive,
+  Team,
+  TierMode,
+} from '../types/league';
+import { HeadToHeadSection, SeasonArchiveSection } from './HeadToHeadArchiveSection';
 import { PageBanner } from './PageBanner';
 import { TeamLogo } from './TeamLogo';
 
-export type TeamsViewTab = 'constructors' | 'drivers' | 'standings';
+export type TeamsViewTab = 'constructors' | 'drivers' | 'standings' | 'h2h' | 'archive';
 
 interface TeamsPageProps {
+  teams?: Team[];
+  drivers?: Driver[];
+  isAdmin?: boolean;
+  onOpenTeamEditor?: () => void;
   driverStandings: DriverStanding[];
   constructorStandings: ConstructorStanding[];
   activeTab: TeamsViewTab;
   onChangeTab: (tab: TeamsViewTab) => void;
   initialTeamFilter?: string | null;
   onClearInitialTeam?: () => void;
+  initialH2HDriverId?: string | null;
+  results?: RaceResult[];
+  rounds?: RoundRef[];
+  archives?: SeasonArchive[];
+  roundsCompleted?: number;
+  onSaveArchive?: (payload: {
+    id: string;
+    tier: TierMode;
+    seasonLabel: string;
+    yearLabel: string;
+    roundsCompleted: number;
+    notes: string;
+    topDrivers: {
+      driverId: string;
+      name: string;
+      teamName: string;
+      points: number;
+      wins: number;
+      podiums: number;
+      poles: number;
+    }[];
+    topConstructors: {
+      teamId: string;
+      name: string;
+      points: number;
+      wins: number;
+      podiums: number;
+      poles: number;
+    }[];
+  }) => Promise<void>;
+  onDeleteArchive?: (archiveId: string) => Promise<void>;
+  onOpenDriver?: (driverId: string) => void;
+  onOpenTeam?: (teamId: string) => void;
   isFollowing: (driverId: string) => boolean;
   onToggleFollow: (driverId: string) => void;
 }
 
 export function TeamsPage({
+  teams = TEAMS,
+  drivers = DRIVERS,
+  isAdmin = false,
+  onOpenTeamEditor,
   driverStandings,
   constructorStandings,
   activeTab,
   onChangeTab,
   initialTeamFilter,
   onClearInitialTeam,
+  initialH2HDriverId,
+  results = [],
+  rounds = CALENDAR,
+  archives = [],
+  roundsCompleted = 0,
+  onSaveArchive,
+  onDeleteArchive,
+  onOpenDriver,
+  onOpenTeam,
   isFollowing,
   onToggleFollow,
 }: TeamsPageProps) {
@@ -47,9 +107,9 @@ export function TeamsPage({
     constructorStandings.map((s) => [s.team.id, s])
   );
 
-  const followedD1Count = DRIVERS.filter((d) => isFollowing(d.id)).length;
+  const followedD1Count = drivers.filter((d) => isFollowing(d.id)).length;
 
-  const filteredDrivers = DRIVERS.filter((driver) => {
+  const filteredDrivers = drivers.filter((driver) => {
     if (teamFilter !== 'all' && driver.teamId !== teamFilter) return false;
     if (roleFilter === 'main' && driver.role === 'Reserve') return false;
     if (roleFilter === 'reserve' && driver.role !== 'Reserve') return false;
@@ -62,18 +122,30 @@ export function TeamsPage({
       ? {
           kicker: 'Season 1',
           title: 'Standings',
-          subtitle: 'Live Drivers and Constructors championship classifications.',
+          subtitle: 'Live Drivers’ and Constructors’ championship classifications.',
+        }
+      : activeTab === 'h2h'
+      ? {
+          kicker: 'Season 1 Rivalry Telemetry',
+          title: 'Head-to-Head',
+          subtitle: 'Compare any two DSS1 drivers side by side across finishes, points, poles, and average pace.',
+        }
+      : activeTab === 'archive'
+      ? {
+          kicker: 'Hall of Fame',
+          title: 'Season Archive',
+          subtitle: 'Official final championship tables preserved after every DSS1 season.',
         }
       : activeTab === 'drivers'
       ? {
           kicker: 'Season 1 Grid',
           title: 'Drivers',
-          subtitle: `All ${DRIVERS.length} registered main and reserve drivers competing in the Dallara SF23.`,
+          subtitle: `All ${drivers.length} registered main and reserve drivers competing in the Dallara SF23.`,
         }
       : {
           kicker: 'Season 1 Entry List',
           title: 'Teams',
-          subtitle: 'Six constructors racing in official team liveries across 12 rounds.',
+          subtitle: `${teams.length} ${teams.length === 1 ? 'constructor' : 'constructors'} racing in official team liveries across 12 rounds.`,
         };
 
   return (
@@ -83,27 +155,41 @@ export function TeamsPage({
         title={bannerCopy.title}
         subtitle={bannerCopy.subtitle}
         rightSlot={
-          <div className="flex items-center gap-1 p-1 bg-[#0A0B0E]/85 border border-white/12 rounded-sm">
-            {(
-              [
-                { id: 'constructors', label: 'TEAMS' },
-                { id: 'drivers', label: 'DRIVERS' },
-                { id: 'standings', label: 'STANDINGS' },
-              ] as { id: TeamsViewTab; label: string }[]
-            ).map((item) => (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-[#0A0B0E]/85 border border-white/12 rounded-sm">
+              {(
+                [
+                  { id: 'constructors', label: 'TEAMS' },
+                  { id: 'drivers', label: 'DRIVERS' },
+                  { id: 'standings', label: 'STANDINGS' },
+                  { id: 'h2h', label: 'H2H' },
+                  { id: 'archive', label: 'ARCHIVE' },
+                ] as { id: TeamsViewTab; label: string }[]
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onChangeTab(item.id)}
+                  className={`px-3 py-2 font-display italic font-bold text-xs tracking-[0.06em] rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
+                    activeTab === item.id
+                      ? 'bg-[#FF6B00] text-white'
+                      : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            {isAdmin && onOpenTeamEditor && (
               <button
-                key={item.id}
                 type="button"
-                onClick={() => onChangeTab(item.id)}
-                className={`px-4 py-2 font-display italic font-bold text-xs tracking-[0.06em] rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
-                  activeTab === item.id
-                    ? 'bg-[#FF6B00] text-white'
-                    : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
-                }`}
+                onClick={onOpenTeamEditor}
+                className="px-3.5 py-2.5 bg-[#161820] hover:bg-[#1E222D] border border-[#FF6B00]/60 text-[#F5F7FA] font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
               >
-                {item.label}
+                <Pencil className="w-3.5 h-3.5 text-[#FF6B00]" />
+                Edit Teams
               </button>
-            ))}
+            )}
           </div>
         }
       />
@@ -112,8 +198,8 @@ export function TeamsPage({
         {/* CONSTRUCTORS */}
         {activeTab === 'constructors' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {TEAMS.map((team) => {
-              const roster = DRIVERS.filter((d) => d.teamId === team.id);
+            {teams.map((team) => {
+              const roster = drivers.filter((d) => d.teamId === team.id);
               const stats = constructorStatsMap.get(team.id);
 
               return (
@@ -144,9 +230,19 @@ export function TeamsPage({
                         <div className="flex items-center gap-4 min-w-0">
                           <TeamLogo team={team} size="lg" />
                           <div className="min-w-0">
-                            <h2 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA] leading-none truncate">
-                              {team.name}
-                            </h2>
+                            {onOpenTeam ? (
+                              <button
+                                type="button"
+                                onClick={() => onOpenTeam(team.id)}
+                                className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA] hover:text-[#FF6B00] transition-colors leading-none truncate block text-left cursor-pointer"
+                              >
+                                {team.name}
+                              </button>
+                            ) : (
+                              <h2 className="font-display-italic text-3xl sm:text-4xl uppercase text-[#F5F7FA] leading-none truncate">
+                                {team.name}
+                              </h2>
+                            )}
                             <p className="text-xs text-[#9AA3B2] mt-2">
                               {team.colorLabels} · {team.engineSpec}
                             </p>
@@ -178,9 +274,19 @@ export function TeamsPage({
                                 #{driver.number}
                               </span>
                               <div className="min-w-0">
-                                <p className="font-display italic font-bold text-lg uppercase text-[#F5F7FA] leading-none truncate">
-                                  {driver.name}
-                                </p>
+                                {onOpenDriver ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenDriver(driver.id)}
+                                    className="font-display italic font-bold text-lg uppercase text-[#F5F7FA] hover:text-[#FF6B00] transition-colors leading-none truncate block text-left cursor-pointer"
+                                  >
+                                    {driver.name}
+                                  </button>
+                                ) : (
+                                  <p className="font-display italic font-bold text-lg uppercase text-[#F5F7FA] leading-none truncate">
+                                    {driver.name}
+                                  </p>
+                                )}
                                 <p className="text-[11px] text-[#9AA3B2] mt-0.5">
                                   {driver.role} ·{' '}
                                   <span className="font-mono-num">
@@ -204,16 +310,27 @@ export function TeamsPage({
                           ${team.fantasyPrice.toFixed(1)}M
                         </span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTeamFilter(team.id);
-                          onChangeTab('drivers');
-                        }}
-                        className="font-display italic font-bold uppercase tracking-[0.06em] text-[#F5F7FA] hover:text-[#FF6B00] transition-colors cursor-pointer"
-                      >
-                        View Drivers
-                      </button>
+                      <div className="flex items-center gap-4">
+                        {onOpenTeam && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenTeam(team.id)}
+                            className="font-display italic font-bold uppercase tracking-[0.06em] text-[#9AA3B2] hover:text-[#FF6B00] transition-colors cursor-pointer"
+                          >
+                            Career Card
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTeamFilter(team.id);
+                            onChangeTab('drivers');
+                          }}
+                          className="font-display italic font-bold uppercase tracking-[0.06em] text-[#F5F7FA] hover:text-[#FF6B00] transition-colors cursor-pointer"
+                        >
+                          View Drivers
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -238,7 +355,7 @@ export function TeamsPage({
                 >
                   All Teams
                 </button>
-                {TEAMS.map((t) => (
+                {teams.map((t) => (
                   <button
                     key={t.id}
                     type="button"
@@ -308,7 +425,8 @@ export function TeamsPage({
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filteredDrivers.map((driver) => {
-                  const team = TEAMS.find((t) => t.id === driver.teamId)!;
+                  const team = teams.find((t) => t.id === driver.teamId);
+                  if (!team) return null;
                   const stats = driverStatsMap.get(driver.id);
                   const followed = isFollowing(driver.id);
 
@@ -341,9 +459,19 @@ export function TeamsPage({
                               <p className="text-xs text-[#9AA3B2] mb-0.5 truncate">
                                 {team.name} · {driver.role}
                               </p>
-                              <h3 className="font-display-italic text-3xl uppercase text-[#F5F7FA] leading-none truncate">
-                                {driver.name}
-                              </h3>
+                              {onOpenDriver ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenDriver(driver.id)}
+                                  className="font-display-italic text-3xl uppercase text-[#F5F7FA] hover:text-[#FF6B00] transition-colors leading-none truncate block text-left cursor-pointer"
+                                >
+                                  {driver.name}
+                                </button>
+                              ) : (
+                                <h3 className="font-display-italic text-3xl uppercase text-[#F5F7FA] leading-none truncate">
+                                  {driver.name}
+                                </h3>
+                              )}
                             </div>
                           </div>
                           <span className="font-display-italic text-4xl font-mono-num text-white/20 leading-none shrink-0">
@@ -409,7 +537,7 @@ export function TeamsPage({
                     : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
                 }`}
               >
-                Drivers Championship
+                Drivers’ Championship
               </button>
               <button
                 type="button"
@@ -420,7 +548,7 @@ export function TeamsPage({
                     : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
                 }`}
               >
-                Constructors Championship
+                Constructors’ Championship
               </button>
             </div>
 
@@ -465,7 +593,17 @@ export function TeamsPage({
                                   }`}
                                 />
                               </button>
-                              <span>{row.driver.name}</span>
+                              {onOpenDriver ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenDriver(row.driver.id)}
+                                  className="hover:text-[#FF6B00] transition-colors uppercase cursor-pointer text-left"
+                                >
+                                  {row.driver.name}
+                                </button>
+                              ) : (
+                                <span>{row.driver.name}</span>
+                              )}
                             </div>
                           </td>
                           <td className="py-3.5 px-4">
@@ -523,7 +661,17 @@ export function TeamsPage({
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3 font-display italic font-bold text-lg uppercase text-[#F5F7FA]">
                             <TeamLogo team={row.team} size="xs" />
-                            <span>{row.team.name}</span>
+                            {onOpenTeam ? (
+                              <button
+                                type="button"
+                                onClick={() => onOpenTeam(row.team.id)}
+                                className="hover:text-[#FF6B00] transition-colors uppercase cursor-pointer text-left"
+                              >
+                                {row.team.name}
+                              </button>
+                            ) : (
+                              <span>{row.team.name}</span>
+                            )}
                           </div>
                         </td>
                         <td className="py-3.5 px-4 text-xs text-[#9AA3B2]">
@@ -548,6 +696,56 @@ export function TeamsPage({
               )}
             </div>
           </div>
+        )}
+
+        {/* HEAD-TO-HEAD */}
+        {activeTab === 'h2h' && (
+          <HeadToHeadSection
+            drivers={drivers.map((d) => {
+              const t = teams.find((tm) => tm.id === d.teamId);
+              return {
+                id: d.id,
+                name: d.name,
+                number: d.number,
+                teamId: d.teamId,
+                teamName: t?.name || 'DSS1 Team',
+                primaryColor: t?.primaryColor || '#FF6B00',
+              };
+            })}
+            results={results}
+            rounds={rounds}
+            initialDriverAId={initialH2HDriverId}
+            onOpenDriver={onOpenDriver}
+          />
+        )}
+
+        {/* SEASON ARCHIVE */}
+        {activeTab === 'archive' && onSaveArchive && onDeleteArchive && (
+          <SeasonArchiveSection
+            tier="d1"
+            archives={archives}
+            roundsCompleted={roundsCompleted}
+            driverStandings={driverStandings.map((s) => ({
+              driverId: s.driver.id,
+              name: s.driver.name,
+              teamName: s.team.name,
+              points: s.points,
+              wins: s.wins,
+              podiums: s.podiums,
+              poles: s.poles,
+            }))}
+            constructorStandings={constructorStandings.map((c) => ({
+              teamId: c.team.id,
+              name: c.team.name,
+              points: c.points,
+              wins: c.wins,
+              podiums: c.podiums,
+              poles: c.poles,
+            }))}
+            isAdmin={isAdmin}
+            onSaveArchive={onSaveArchive}
+            onDeleteArchive={onDeleteArchive}
+          />
         )}
       </div>
     </div>

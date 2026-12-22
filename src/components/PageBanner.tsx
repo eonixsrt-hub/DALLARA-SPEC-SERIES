@@ -14,14 +14,8 @@ export function PageBanner({
   rightSlot,
 }: PageBannerProps) {
   return (
-    <section className="relative overflow-hidden f1-hero-banner border-b border-white/10">
-      <img
-        src="/assets/aistudio/IMG_3273_c3d594b9.webp"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none select-none absolute -right-12 top-1/2 -translate-y-1/2 h-[190%] w-auto object-contain mix-blend-screen opacity-[0.07]"
-      />
-      <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 py-11 sm:py-14 flex flex-col md:flex-row md:items-end justify-between gap-6">
+    <section className="f1-hero-banner border-b border-white/10">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-9 sm:py-11 flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div className="min-w-0">
           <p className="font-display italic font-bold text-xs sm:text-sm tracking-[0.12em] uppercase text-[#FF6B00] mb-2">
             {kicker}

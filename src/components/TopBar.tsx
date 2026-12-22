@@ -5,6 +5,7 @@ import {
   Copy,
   LogOut,
   Menu,
+  Pencil,
   Settings,
   ShieldCheck,
   User as UserIcon,
@@ -29,8 +30,11 @@ interface TopBarProps {
   avatarUrl?: string;
   language?: AppLanguage;
   onOpenEditors: () => void;
+  onOpenTeamEditor?: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
+  onSecretPitWall?: () => void;
+  onSecretCodebreaker?: () => void;
 }
 
 const NAV_ITEMS: { id: PageRoute; labelKey: TranslationKey }[] = [
@@ -60,8 +64,11 @@ export function TopBar({
   avatarUrl = '',
   language = 'en-GB',
   onOpenEditors,
+  onOpenTeamEditor,
   onSignIn,
   onSignOut,
+  onSecretPitWall,
+  onSecretCodebreaker,
 }: TopBarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -69,6 +76,8 @@ export function TopBar({
   const [avatarFailed, setAvatarFailed] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
+  const logoTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+  const tierTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
 
   useEffect(() => {
     return () => {
@@ -136,10 +145,39 @@ export function TopBar({
   };
 
   const handleTier = (nextTier: TierMode) => {
+    const now = Date.now();
+    if (nextTier !== tier) {
+      if (now - tierTapRef.current.lastAt < 900) {
+        tierTapRef.current.count += 1;
+      } else {
+        tierTapRef.current.count = 1;
+      }
+      tierTapRef.current.lastAt = now;
+      if (tierTapRef.current.count >= 6) {
+        tierTapRef.current.count = 0;
+        onSecretCodebreaker?.();
+      }
+    }
     onChangeTier(nextTier);
     setMobileMenuOpen(false);
     setAccountOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBrandClick = () => {
+    const now = Date.now();
+    if (now - logoTapRef.current.lastAt < 700) {
+      logoTapRef.current.count += 1;
+    } else {
+      logoTapRef.current.count = 1;
+    }
+    logoTapRef.current.lastAt = now;
+    if (logoTapRef.current.count >= 5) {
+      logoTapRef.current.count = 0;
+      onSecretPitWall?.();
+      return;
+    }
+    handleNav('home');
   };
 
   const displayName =
@@ -155,7 +193,7 @@ export function TopBar({
           {/* Brand mark with dynamic app-icon background badge */}
           <button
             type="button"
-            onClick={() => handleNav('home')}
+            onClick={handleBrandClick}
             className="font-display-italic text-lg sm:text-xl tracking-tight whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00] rounded-sm"
           >
             <span
@@ -307,6 +345,19 @@ export function TopBar({
                     <Bug className="w-4 h-4 text-[#9AA3B2] shrink-0" />
                     Bug Report Centre
                   </button>
+                  {isAdmin && onOpenTeamEditor && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        onOpenTeamEditor();
+                      }}
+                      className="w-full flex items-center gap-2 text-left px-3 py-2 text-sm text-[#D1D7E0] hover:bg-white/5 rounded-sm transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-4 h-4 text-[#FF6B00] shrink-0" />
+                      Team Editor
+                    </button>
+                  )}
                   {isOwner && (
                     <button
                       type="button"

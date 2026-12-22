@@ -1,10 +1,12 @@
 import { ArrowDown, ArrowUp, Plus, Trash2, Trophy, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { D2_DRIVERS, D2Round, getD2TeamById } from '../data/d2Data';
+import { useEffect, useRef, useState } from 'react';
+import { D2_DRIVERS, D2_TEAMS, D2Driver, D2Round, D2Team } from '../data/d2Data';
 import { RACE_POINTS } from '../lib/scoring';
 import { RaceResult } from '../types/league';
 
 interface D2RaceResultModalProps {
+  d2Teams?: D2Team[];
+  d2Drivers?: D2Driver[];
   round: D2Round | null;
   result?: RaceResult;
   isAdmin: boolean;
@@ -21,17 +23,17 @@ interface D2RaceResultModalProps {
   }) => Promise<void>;
 }
 
-function getD2Driver(id: string) {
-  return D2_DRIVERS.find((d) => d.id === id);
-}
-
 export function D2RaceResultModal({
+  d2Teams = D2_TEAMS,
+  d2Drivers = D2_DRIVERS,
   round,
   result,
   isAdmin,
   onClose,
   onSaveResult,
 }: D2RaceResultModalProps) {
+  const getD2Driver = (id: string) => d2Drivers.find((d) => d.id === id);
+  const getD2TeamById = (id: string) => d2Teams.find((t) => t.id === id);
   const [editing, setEditing] = useState(false);
   const [published, setPublished] = useState(result?.published ?? true);
   const [poleDriverId, setPoleDriverId] = useState(result?.poleDriverId || '');
@@ -48,14 +50,25 @@ export function D2RaceResultModal({
     text: string;
   } | null>(null);
 
+  const prevRoundIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    setEditing(false);
+    const nextRoundId = round?.id ?? null;
+    const roundChanged = prevRoundIdRef.current !== nextRoundId;
+    prevRoundIdRef.current = nextRoundId;
+
+    if (!roundChanged && editing) return;
+
+    if (roundChanged) {
+      setEditing(false);
+    }
     setPublished(result?.published ?? true);
     setPoleDriverId(result?.poleDriverId || '');
     setFastestLapDriverId(result?.fastestLapDriverId || '');
     setFastestLapTime(result?.fastestLapTime || '');
     setRaceOrder(result?.raceOrder || []);
     setStatusMsg(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round?.id, result]);
 
   useEffect(() => {
@@ -69,7 +82,7 @@ export function D2RaceResultModal({
 
   if (!round) return null;
 
-  const availableToAdd = D2_DRIVERS.filter((d) => !raceOrder.includes(d.id));
+  const availableToAdd = d2Drivers.filter((d) => !raceOrder.includes(d.id));
 
   const addDriver = () => {
     const next = availableToAdd[0];
@@ -127,7 +140,7 @@ export function D2RaceResultModal({
       aria-labelledby="d2-round-modal-title"
     >
       <div
-        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-[#12141A] border border-white/15 rounded-md shadow-2xl"
+        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-[#12141A] border border-white/15 rounded-sm shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-6 border-b border-white/10 flex items-start justify-between gap-4">
@@ -203,7 +216,7 @@ export function D2RaceResultModal({
                   onChange={(e) => setPublished(e.target.checked)}
                   className="accent-[#FF6B00] w-4 h-4"
                 />
-                Publish classification (counts toward DSS2 Standings &amp; Fantasy)
+                Publish classification (counts towards DSS2 Standings &amp; Fantasy)
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -217,7 +230,7 @@ export function D2RaceResultModal({
                     className="w-full px-3 py-2 bg-[#0A0B0E] border border-white/15 rounded-sm text-sm text-[#F5F7FA]"
                   >
                     <option value="">None</option>
-                    {D2_DRIVERS.map((d) => (
+                    {d2Drivers.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name}
                       </option>
@@ -235,7 +248,7 @@ export function D2RaceResultModal({
                     className="w-full px-3 py-2 bg-[#0A0B0E] border border-white/15 rounded-sm text-sm text-[#F5F7FA]"
                   >
                     <option value="">None</option>
-                    {D2_DRIVERS.map((d) => (
+                    {d2Drivers.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name}
                       </option>
@@ -261,7 +274,7 @@ export function D2RaceResultModal({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-[0.06em] text-[#D1D7E0]">
-                    Finishing Order ({raceOrder.length} / {D2_DRIVERS.length})
+                    Finishing Order ({raceOrder.length} / {d2Drivers.length})
                   </span>
                   <button
                     type="button"
@@ -293,7 +306,7 @@ export function D2RaceResultModal({
                         }}
                         className="flex-1 px-2.5 py-1.5 bg-[#12141A] border border-white/10 rounded-sm text-sm text-[#F5F7FA]"
                       >
-                        {D2_DRIVERS.map((d) => (
+                        {d2Drivers.map((d) => (
                           <option
                             key={d.id}
                             value={d.id}
@@ -347,7 +360,7 @@ export function D2RaceResultModal({
                 onClick={handleSave}
                 className="w-full py-2.5 bg-[#FF6B00] hover:bg-[#E05E00] disabled:opacity-60 text-white font-display italic font-bold text-sm tracking-[0.06em] uppercase rounded-sm transition-colors cursor-pointer"
               >
-                {saving ? 'Saving Classification...' : 'Save DSS2 Result'}
+                {saving ? 'Saving Classification…' : 'Save DSS2 Result'}
               </button>
             </div>
           ) : result && result.published && result.raceOrder.length > 0 ? (
@@ -358,7 +371,7 @@ export function D2RaceResultModal({
                     Pole Position
                   </p>
                   <p className="text-sm font-semibold text-[#F5F7FA] mt-1">
-                    {getD2Driver(result.poleDriverId)?.name || 'TBC'}
+                    {getD2Driver(result.poleDriverId)?.name || '—'}
                   </p>
                 </div>
                 <div className="border border-white/10 bg-[#0A0B0E] rounded-sm p-3">
@@ -366,7 +379,7 @@ export function D2RaceResultModal({
                     Fastest Lap
                   </p>
                   <p className="text-sm font-semibold text-[#F5F7FA] mt-1">
-                    {getD2Driver(result.fastestLapDriverId)?.name || 'TBC'}
+                    {getD2Driver(result.fastestLapDriverId)?.name || '—'}
                     {result.fastestLapTime ? ` · ${result.fastestLapTime}` : ''}
                   </p>
                 </div>

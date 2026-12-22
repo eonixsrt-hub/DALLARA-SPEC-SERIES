@@ -63,29 +63,13 @@ textarea {
   text-wrap: balance;
 }
 
-/* Signature diagonal-line carbon & racing-orange glow banner */
+/* Clean matte motorsport surfaces */
 .f1-hero-banner {
-  background-color: #0B0C10;
-  background-image:
-    radial-gradient(ellipse 68% 95% at 92% 0%, rgba(255, 107, 0, 0.42) 0%, rgba(180, 62, 0, 0.22) 38%, rgba(11, 12, 16, 0) 72%),
-    linear-gradient(180deg, rgba(16, 18, 24, 0.45) 0%, rgba(10, 11, 14, 0.96) 100%),
-    repeating-linear-gradient(
-      118deg,
-      rgba(255, 255, 255, 0.045) 0px,
-      rgba(255, 255, 255, 0.045) 1px,
-      transparent 1px,
-      transparent 28px
-    );
+  background-color: #0E1015;
 }
 
 .f1-panel-bg {
-  background-color: #111318;
-  background-image: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.03) 0%,
-    rgba(255, 255, 255, 0) 48%,
-    rgba(255, 107, 0, 0.05) 100%
-  );
+  background-color: #13161D;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -127,27 +111,11 @@ html.light footer .dss-footer-logo-img {
 }
 
 html.light .f1-hero-banner {
-  background-color: #ECEFF3;
-  background-image:
-    radial-gradient(ellipse 68% 95% at 92% 0%, rgba(255, 107, 0, 0.24) 0%, rgba(255, 140, 50, 0.08) 42%, rgba(236, 239, 243, 0) 72%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(244, 245, 247, 0.96) 100%),
-    repeating-linear-gradient(
-      118deg,
-      rgba(17, 19, 24, 0.04) 0px,
-      rgba(17, 19, 24, 0.04) 1px,
-      transparent 1px,
-      transparent 28px
-    );
+  background-color: #EBEEF2;
 }
 
 html.light .f1-panel-bg {
   background-color: #FFFFFF;
-  background-image: linear-gradient(
-    135deg,
-    rgba(17, 19, 24, 0.015) 0%,
-    rgba(255, 255, 255, 0) 48%,
-    rgba(255, 107, 0, 0.045) 100%
-  );
 }
 
 /* Surfaces & backgrounds (skipping elements explicitly marked data-keep-dark) */
@@ -453,3 +421,82 @@ html.light .dss-flag {
 .dss-flag-za { background-image: url("flag-icons/flags/4x3/za.svg"); }
 .dss-flag-zm { background-image: url("flag-icons/flags/4x3/zm.svg"); }
 .dss-flag-zw { background-image: url("flag-icons/flags/4x3/zw.svg"); }
+
+/* ===========================
+   Secret Pit Wall Easter Eggs
+   =========================== */
+@keyframes dss-radio-wave {
+  0%, 100% { transform: scaleY(0.28); opacity: 0.55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+@keyframes dss-ots-sweep {
+  0% { transform: translateX(-100%) skewX(-18deg); opacity: 0; }
+  20% { opacity: 0.9; }
+  80% { opacity: 0.9; }
+  100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes dss-confetti-fall {
+  0% { transform: translate3d(0, -16px, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--drift, 0px), 100vh, 0) rotate(720deg); opacity: 0; }
+}
+
+@keyframes dss-toast-in {
+  0% { transform: translateY(18px) scale(0.96); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.dss-radio-bar {
+  animation: dss-radio-wave 0.72s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.dss-ots-beam {
+  animation: dss-ots-sweep 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.dss-confetti-piece {
+  animation: dss-confetti-fall var(--dur, 2.2s) cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+
+.dss-toast-in {
+  animation: dss-toast-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Secret Telemetry HUD overlay (toggleable from Pit Wall) */
+html.dss-telemetry body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 107, 0, 0.03) 0px,
+      rgba(255, 107, 0, 0.03) 1px,
+      transparent 1px,
+      transparent 36px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(56, 189, 248, 0.025) 0px,
+      rgba(56, 189, 248, 0.025) 1px,
+      transparent 1px,
+      transparent 36px
+    );
+  box-shadow: inset 0 0 0 2px rgba(255, 107, 0, 0.22);
+}
+
+/* Secret Golden Lap accent (unlocked by Codebreaker secret) */
+html.dss-gold-mode header {
+  border-top-color: #F5B301 !important;
+  box-shadow: 0 2px 18px rgba(245, 179, 1, 0.16);
+}
+
+html.dss-gold-mode .f1-hero-banner {
+  background-color: #12110C;
+  border-bottom-color: rgba(245, 179, 1, 0.35);
+}
+

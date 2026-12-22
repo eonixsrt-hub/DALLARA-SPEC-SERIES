@@ -126,9 +126,9 @@ export function RegulationsPage() {
                   </span>
                 </div>
                 <p className="text-sm text-[#B6BDC9] leading-relaxed">
-                  The top tier for higher-rated, competitive drivers. Toward the
-                  end of the season, D1 drivers must complete a mandatory missed
-                  open practice session to give rookie drivers track time.
+                  The top tier for higher-rated, competitive drivers. Towards the
+                  end of the season, D1 drivers must sit out one mandatory open
+                  practice session to give rookie drivers track time.
                 </p>
                 <div className="pt-3 border-t border-white/8 flex items-center justify-between text-xs">
                   <span className="text-[#9AA3B2] uppercase font-semibold tracking-wider">

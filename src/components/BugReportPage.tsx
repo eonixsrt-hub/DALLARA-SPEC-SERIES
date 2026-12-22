@@ -480,7 +480,7 @@ export function BugReportPage({
                   className="w-full py-3 bg-[#FF6B00] hover:bg-[#E05E00] disabled:opacity-60 text-white font-display italic font-bold text-sm tracking-[0.06em] uppercase rounded-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
-                  {submitting ? 'Submitting...' : 'Submit Bug Report'}
+                  {submitting ? 'Submitting…' : 'Submit Bug Report'}
                 </button>
               </form>
             )}
@@ -538,7 +538,7 @@ export function BugReportPage({
               </div>
             ) : loading ? (
               <div className="py-10 text-center text-sm text-[#9AA3B2]">
-                Loading reports...
+                Loading reports…
               </div>
             ) : sortedReports.length === 0 ? (
               <div className="py-10 text-center space-y-2">

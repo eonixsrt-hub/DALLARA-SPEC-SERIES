@@ -1,44 +1,65 @@
+import { User } from 'firebase/auth';
 import { ArrowRight, ChevronRight, Crown, Star } from 'lucide-react';
 import { useState } from 'react';
-import { CALENDAR, DRIVERS, LEAGUE_IMAGES, TEAMS } from '../data/leagueData';
+import { CALENDAR, DRIVERS, TEAMS } from '../data/leagueData';
 import { AppLanguage, t } from '../lib/i18n';
 import { getCountdownText, getNextRoundIndex } from '../lib/scoring';
 import {
   ConstructorStanding,
+  DotdVote,
+  Driver,
   DriverStanding,
   NewsArticle,
   PageRoute,
   RaceRound,
+  Team,
 } from '../types/league';
-import { resolveArticleImage } from './ArticleModals';
+import { ArticleImagePlaceholder, resolveArticleImage } from './ArticleModals';
+import { DriverOfTheDayBox } from './DriverOfTheDayBox';
 import { TeamLogo } from './TeamLogo';
 
 interface HomePageProps {
+  teams?: Team[];
+  drivers?: Driver[];
   news: NewsArticle[];
   driverStandings: DriverStanding[];
   constructorStandings: ConstructorStanding[];
   completedRoundIds: Set<string>;
   followedDriverIds: string[];
   language?: AppLanguage;
+  user?: User | null;
+  dotdVotes?: DotdVote[];
+  onSignIn?: () => void;
+  onVoteDotd?: (roundId: string, driverId: string) => Promise<void>;
   onToggleFollow: (driverId: string) => void;
   onNavigate: (page: PageRoute) => void;
   onOpenRound: (round: RaceRound) => void;
   onOpenArticle: (article: NewsArticle) => void;
   onSelectTeam: (teamId: string) => void;
+  onOpenDriver?: (driverId: string) => void;
+  onOpenTeam?: (teamId: string) => void;
 }
 
 export function HomePage({
+  teams = TEAMS,
+  drivers = DRIVERS,
   news,
   driverStandings,
   constructorStandings,
   completedRoundIds,
   followedDriverIds,
   language = 'en-GB',
+  user = null,
+  dotdVotes = [],
+  onSignIn,
+  onVoteDotd,
   onToggleFollow,
   onNavigate,
   onOpenRound,
   onOpenArticle,
   onSelectTeam,
+  onOpenDriver,
+  onOpenTeam,
 }: HomePageProps) {
   const [standingsTab, setStandingsTab] = useState<'drivers' | 'constructors'>(
     'drivers'
@@ -61,19 +82,20 @@ export function HomePage({
   const countdown = getCountdownText(nextRound.dateISO);
   const publishedCount = completedRoundIds.size;
 
+  const latestCompletedRound = [...CALENDAR]
+    .reverse()
+    .find((r) => completedRoundIds.has(r.id));
+  const dotdRound = isRaceWeekendLive
+    ? nextRound
+    : latestCompletedRound || nextRound;
+
   return (
-    <div className="space-y-14">
-      {/* F1-Style Diagonal Carbon & Racing-Red Broadcast Header */}
-      <section className="relative overflow-hidden f1-hero-banner border-b border-white/10">
-        <img
-          src="/assets/aistudio/IMG_3273_c3d594b9.webp"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute right-[-6%] top-1/2 -translate-y-1/2 h-[140%] w-auto object-contain mix-blend-screen opacity-[0.06]"
-        />
-        <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 pt-12 pb-10 space-y-8">
-          {/* Next Race / On Now Broadcast Card matching user reference */}
-          <div className="f1-panel-bg border border-white/12 rounded-md p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+    <div className="space-y-12">
+      {/* Editorial Motorsport Hero Section */}
+      <section className="f1-hero-banner border-b border-white/10">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-10 pb-8 space-y-6">
+          {/* Next Race / On Now Card */}
+          <div className="f1-panel-bg border border-white/12 rounded-sm p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
             <div className="min-w-0 flex-1">
               <p className="font-display italic font-bold text-xs sm:text-sm tracking-[0.12em] uppercase text-[#FF6B00] mb-2">
                 {isRaceWeekendLive ? 'RACE WEEKEND · ' : 'NEXT RACE · '}
@@ -123,7 +145,7 @@ export function HomePage({
 
               <svg
                 viewBox="0 0 100 80"
-                className="w-40 h-20 self-center lg:self-end opacity-85"
+                className="w-40 h-24 self-center lg:self-end opacity-90"
                 fill="none"
                 aria-hidden="true"
               >
@@ -131,6 +153,7 @@ export function HomePage({
                   d={nextRound.trackPathSvg}
                   stroke="#FF6B00"
                   strokeWidth="2.8"
+                  strokeLinecap="round"
                   strokeLinejoin="round"
                 />
               </svg>
@@ -144,7 +167,7 @@ export function HomePage({
                 Season 1 Calendar
               </p>
               <p className="font-display-italic text-3xl text-[#F5F7FA] font-mono-num mt-0.5">
-                {CALENDAR.length} ROUNDS
+                {CALENDAR.length} {CALENDAR.length === 1 ? 'ROUND' : 'ROUNDS'}
               </p>
             </div>
             <div className="px-5 py-4">
@@ -152,7 +175,7 @@ export function HomePage({
                 Constructors
               </p>
               <p className="font-display-italic text-3xl text-[#F5F7FA] font-mono-num mt-0.5">
-                {TEAMS.length} TEAMS
+                {teams.length} {teams.length === 1 ? 'TEAM' : 'TEAMS'}
               </p>
             </div>
             <div className="px-5 py-4">
@@ -160,7 +183,7 @@ export function HomePage({
                 Registered Grid
               </p>
               <p className="font-display-italic text-3xl text-[#F5F7FA] font-mono-num mt-0.5">
-                {DRIVERS.length} DRIVERS
+                {drivers.length} {drivers.length === 1 ? 'DRIVER' : 'DRIVERS'}
               </p>
             </div>
             <div className="px-5 py-4">
@@ -174,6 +197,33 @@ export function HomePage({
           </div>
         </div>
       </section>
+
+      {/* Compact Driver of the Day Voting Strip */}
+      {onVoteDotd && onSignIn && (
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6">
+          <DriverOfTheDayBox
+            tier="d1"
+            roundId={dotdRound.id}
+            roundNumber={dotdRound.roundNumber}
+            circuitName={dotdRound.circuit}
+            drivers={drivers.map((d) => {
+              const tm = teams.find((tItem) => tItem.id === d.teamId);
+              return {
+                id: d.id,
+                name: d.name,
+                number: d.number,
+                teamName: tm?.name || 'DSS1 Team',
+                primaryColor: tm?.primaryColor || '#FF6B00',
+              };
+            })}
+            votes={dotdVotes}
+            user={user}
+            onSignIn={onSignIn}
+            onVoteDotd={onVoteDotd}
+            onOpenDriver={onOpenDriver}
+          />
+        </section>
+      )}
 
       {/* Followed Drivers Strip (shown when >= 1 D1 driver is followed) */}
       {followedRows.length > 0 && (
@@ -197,7 +247,7 @@ export function HomePage({
             {followedRows.map(({ row, pos }) => (
               <div
                 key={row.driver.id}
-                className="border border-white/10 bg-[#12141A] rounded-md overflow-hidden"
+                className="border border-white/10 bg-[#12141A] rounded-sm overflow-hidden"
               >
                 <div
                   className="h-1 w-full"
@@ -209,9 +259,19 @@ export function HomePage({
                       <p className="font-mono-num text-[11px] text-[#FF6B00]">
                         P{pos} · #{row.driver.number}
                       </p>
-                      <p className="font-display-italic text-2xl uppercase text-[#F5F7FA] leading-none truncate mt-0.5">
-                        {row.driver.name}
-                      </p>
+                      {onOpenDriver ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenDriver(row.driver.id)}
+                          className="font-display-italic text-2xl uppercase text-[#F5F7FA] hover:text-[#FF6B00] transition-colors leading-none truncate mt-0.5 block text-left cursor-pointer"
+                        >
+                          {row.driver.name}
+                        </button>
+                      ) : (
+                        <p className="font-display-italic text-2xl uppercase text-[#F5F7FA] leading-none truncate mt-0.5">
+                          {row.driver.name}
+                        </p>
+                      )}
                       <p className="text-[11px] text-[#9AA3B2] truncate mt-1">
                         {row.team.name}
                       </p>
@@ -252,48 +312,32 @@ export function HomePage({
         </section>
       )}
 
-      {/* Premium Member Package Promo Banner */}
+      {/* Premium Member Package Strip */}
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6">
         <button
           type="button"
-          data-keep-dark="true"
           onClick={() => onNavigate('membership')}
-          className="group relative w-full text-left overflow-hidden rounded-md border border-[#FF6B00]/55 bg-[#0A0B0E] hover:border-[#FF6B00] transition-colors cursor-pointer"
+          className="group w-full text-left rounded-sm border border-white/12 bg-[#12141A] hover:border-[#FF6B00]/70 transition-colors cursor-pointer"
         >
-          {/* Racing-orange top stripe & angled background sheen */}
-          <div className="h-1 w-full bg-gradient-to-r from-[#FF6B00] via-[#FF8533] to-[#FF6B00]" />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-1/2 bg-gradient-to-l from-[#FF6B00]/22 via-[#FF6B00]/8 to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-8 -top-10 h-44 w-44 -skew-x-12 bg-[#FF6B00]/12 border-l border-[#FF6B00]/35"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute right-24 -bottom-10 h-32 w-6 -skew-x-12 bg-[#FF6B00]/20"
-          />
-
-          <div className="relative px-6 sm:px-8 py-6 sm:py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="px-6 sm:px-7 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start sm:items-center gap-4 min-w-0">
-              <div className="w-12 h-12 shrink-0 rounded-sm bg-[#FF6B00] text-[#0A0B0E] flex items-center justify-center shadow-lg shadow-[#FF6B00]/20">
-                <Crown className="w-6 h-6" />
+              <div className="w-10 h-10 shrink-0 rounded-sm bg-[#FF6B00] text-white flex items-center justify-center">
+                <Crown className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <p className="font-display italic font-bold text-[11px] tracking-[0.14em] uppercase text-[#FF6B00]">
                   Dallara Spec Series · VIP Access · €3.00
                 </p>
-                <h2 className="font-display-italic text-3xl sm:text-4xl lg:text-[2.6rem] uppercase text-[#F5F7FA] leading-none mt-1">
+                <h2 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA] leading-none mt-1">
                   {t(language, 'home.premiumPackage')}
                 </h2>
-                <p className="text-xs sm:text-sm text-[#B6BDC9] mt-2">
+                <p className="text-xs sm:text-sm text-[#9AA3B2] mt-1.5">
                   Inside intel · Live interview access · Early event news · 25–30% off store drops · Rewards &amp; VIP badge
                 </p>
               </div>
             </div>
 
-            <span className="shrink-0 self-start sm:self-center px-5 py-2.5 bg-[#FF6B00] group-hover:bg-[#E05E00] text-white font-display italic font-bold text-xs sm:text-sm tracking-[0.08em] uppercase rounded-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap">
+            <span className="shrink-0 self-start sm:self-center px-4 py-2.5 bg-[#FF6B00] group-hover:bg-[#E05E00] text-white font-display italic font-bold text-xs tracking-[0.08em] uppercase rounded-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap">
               {t(language, 'home.viewPackage')}
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
             </span>
@@ -321,7 +365,7 @@ export function HomePage({
             </div>
 
             {!leadStory ? (
-              <div className="border border-white/10 bg-[#12141A] rounded-md p-10 text-center space-y-3">
+              <div className="border border-white/10 bg-[#12141A] rounded-sm p-10 text-center space-y-3">
                 <p className="font-display-italic text-2xl uppercase text-[#F5F7FA]">
                   No Articles Published Yet
                 </p>
@@ -342,25 +386,28 @@ export function HomePage({
               <>
                 <article
                   onClick={() => onOpenArticle(leadStory)}
-                  className="group cursor-pointer f1-panel-bg border border-white/10 rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
+                  className="group cursor-pointer f1-panel-bg border border-white/10 rounded-sm overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
                 >
                   <div className="aspect-[16/8] w-full bg-[#0A0B0E] overflow-hidden border-b border-white/10">
-                    <img
-                      src={
-                        failedImages[leadStory.id]
-                          ? LEAGUE_IMAGES[leadStory.imageKey] ||
-                            LEAGUE_IMAGES.paddock_launch
-                          : resolveArticleImage(leadStory)
+                    {(() => {
+                      const src = resolveArticleImage(leadStory);
+                      if (src && !failedImages[leadStory.id]) {
+                        return (
+                          <img
+                            src={src}
+                            alt={leadStory.title}
+                            onError={() =>
+                              setFailedImages((prev) => ({
+                                ...prev,
+                                [leadStory.id]: true,
+                              }))
+                            }
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                          />
+                        );
                       }
-                      alt={leadStory.title}
-                      onError={() =>
-                        setFailedImages((prev) => ({
-                          ...prev,
-                          [leadStory.id]: true,
-                        }))
-                      }
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                    />
+                      return <ArticleImagePlaceholder />;
+                    })()}
                   </div>
                   <div className="p-6 sm:p-8">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-3">
@@ -392,25 +439,28 @@ export function HomePage({
                       <article
                         key={story.id}
                         onClick={() => onOpenArticle(story)}
-                        className="group cursor-pointer flex flex-col border border-white/10 bg-[#12141A] rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
+                        className="group cursor-pointer flex flex-col border border-white/10 bg-[#12141A] rounded-sm overflow-hidden hover:border-[#FF6B00]/60 transition-colors"
                       >
                         <div className="aspect-[16/9] w-full bg-[#0A0B0E] overflow-hidden border-b border-white/10">
-                          <img
-                            src={
-                              failedImages[story.id]
-                                ? LEAGUE_IMAGES[story.imageKey] ||
-                                  LEAGUE_IMAGES.paddock_launch
-                                : resolveArticleImage(story)
+                          {(() => {
+                            const src = resolveArticleImage(story);
+                            if (src && !failedImages[story.id]) {
+                              return (
+                                <img
+                                  src={src}
+                                  alt={story.title}
+                                  onError={() =>
+                                    setFailedImages((prev) => ({
+                                      ...prev,
+                                      [story.id]: true,
+                                    }))
+                                  }
+                                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                />
+                              );
                             }
-                            alt={story.title}
-                            onError={() =>
-                              setFailedImages((prev) => ({
-                                ...prev,
-                                [story.id]: true,
-                              }))
-                            }
-                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                          />
+                            return <ArticleImagePlaceholder compact />;
+                          })()}
                         </div>
                         <div className="p-4 flex flex-col flex-1">
                           <p className="text-xs text-[#9AA3B2] mb-2">
@@ -453,7 +503,7 @@ export function HomePage({
               </button>
             </div>
 
-            <div className="border border-white/10 bg-[#12141A] rounded-md p-5">
+            <div className="border border-white/10 bg-[#12141A] rounded-sm p-5">
               <div className="grid grid-cols-2 gap-1 p-1 bg-[#0A0B0E] rounded-sm mb-4">
                 <button
                   type="button"
@@ -484,7 +534,9 @@ export function HomePage({
                   {driverStandings.slice(0, 8).map((row, idx) => (
                     <div
                       key={row.driver.id}
-                      onClick={() => onSelectTeam(row.team.id)}
+                      onClick={() =>
+                        onOpenDriver ? onOpenDriver(row.driver.id) : onSelectTeam(row.team.id)
+                      }
                       className="flex items-center justify-between py-2.5 cursor-pointer hover:bg-white/[0.02] transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -492,7 +544,7 @@ export function HomePage({
                           {String(idx + 1).padStart(2, '0')}
                         </span>
                         <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
+                          className="w-1 h-6 rounded-[1px] shrink-0"
                           style={{ backgroundColor: row.team.primaryColor }}
                           aria-hidden="true"
                         />
@@ -516,7 +568,9 @@ export function HomePage({
                   {constructorStandings.map((row, idx) => (
                     <div
                       key={row.team.id}
-                      onClick={() => onSelectTeam(row.team.id)}
+                      onClick={() =>
+                        onOpenTeam ? onOpenTeam(row.team.id) : onSelectTeam(row.team.id)
+                      }
                       className="flex items-center justify-between py-3 cursor-pointer hover:bg-white/[0.02] transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -550,7 +604,7 @@ export function HomePage({
               )}
             </div>
 
-            <div className="f1-panel-bg border border-white/10 rounded-md p-5">
+            <div className="f1-panel-bg border border-white/10 rounded-sm p-5">
               <p className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#FF6B00] mb-1">
                 Fantasy League
               </p>
@@ -589,14 +643,16 @@ export function HomePage({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {TEAMS.map((team) => {
-            const roster = DRIVERS.filter((d) => d.teamId === team.id);
+          {teams.map((team) => {
+            const roster = drivers.filter((d) => d.teamId === team.id);
             return (
               <button
                 key={team.id}
                 type="button"
-                onClick={() => onSelectTeam(team.id)}
-                className="text-left border border-white/10 bg-[#12141A] rounded-md overflow-hidden hover:border-[#FF6B00]/60 transition-colors cursor-pointer group"
+                onClick={() =>
+                  onOpenTeam ? onOpenTeam(team.id) : onSelectTeam(team.id)
+                }
+                className="text-left border border-white/10 bg-[#12141A] rounded-sm overflow-hidden hover:border-[#FF6B00]/60 transition-colors cursor-pointer group"
               >
                 <div className="flex h-1.5 w-full">
                   <span
@@ -677,7 +733,7 @@ export function HomePage({
               key={round.id}
               type="button"
               onClick={() => onOpenRound(round)}
-              className="text-left border border-white/10 bg-[#12141A] rounded-md p-5 hover:border-[#FF6B00]/60 transition-colors cursor-pointer flex flex-col justify-between"
+              className="text-left border border-white/10 bg-[#12141A] rounded-sm p-5 hover:border-[#FF6B00]/60 transition-colors cursor-pointer flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between text-xs text-[#9AA3B2] mb-2">
@@ -692,15 +748,16 @@ export function HomePage({
                 </div>
                 <svg
                   viewBox="0 0 100 80"
-                  className="w-full h-14 my-2"
+                  className="w-full h-20 my-2"
                   fill="none"
                   aria-hidden="true"
                 >
                   <path
                     d={round.trackPathSvg}
                     stroke="#F5F7FA"
-                    strokeOpacity="0.7"
-                    strokeWidth="2.5"
+                    strokeOpacity="0.78"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </svg>

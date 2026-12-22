@@ -1,9 +1,12 @@
+import { useRef } from 'react';
 import { AppLanguage, t, TranslationKey } from '../lib/i18n';
 import { PageRoute } from '../types/league';
 
 interface FooterProps {
   onNavigate: (page: PageRoute) => void;
   language?: AppLanguage;
+  onSecretRadio?: () => void;
+  onSecretLights?: () => void;
 }
 
 const FOOTER_LINKS: [PageRoute, TranslationKey][] = [
@@ -22,10 +25,48 @@ const FOOTER_LINKS: [PageRoute, TranslationKey][] = [
   ['bugs', 'nav.bugs'],
 ];
 
-export function Footer({ onNavigate, language = 'en-GB' }: FooterProps) {
+export function Footer({
+  onNavigate,
+  language = 'en-GB',
+  onSecretRadio,
+  onSecretLights,
+}: FooterProps) {
+  const logoTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+  const copyTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+
   const go = (p: PageRoute) => {
     onNavigate(p);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleFooterLogoClick = () => {
+    const now = Date.now();
+    if (now - logoTapRef.current.lastAt < 700) {
+      logoTapRef.current.count += 1;
+    } else {
+      logoTapRef.current.count = 1;
+    }
+    logoTapRef.current.lastAt = now;
+    if (logoTapRef.current.count >= 5) {
+      logoTapRef.current.count = 0;
+      onSecretRadio?.();
+      return;
+    }
+    go('home');
+  };
+
+  const handleCopyrightClick = () => {
+    const now = Date.now();
+    if (now - copyTapRef.current.lastAt < 800) {
+      copyTapRef.current.count += 1;
+    } else {
+      copyTapRef.current.count = 1;
+    }
+    copyTapRef.current.lastAt = now;
+    if (copyTapRef.current.count >= 3) {
+      copyTapRef.current.count = 0;
+      onSecretLights?.();
+    }
   };
 
   return (
@@ -34,7 +75,7 @@ export function Footer({ onNavigate, language = 'en-GB' }: FooterProps) {
         <div>
           <button
             type="button"
-            onClick={() => go('home')}
+            onClick={handleFooterLogoClick}
             className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00] rounded-sm"
           >
             <img
@@ -64,7 +105,12 @@ export function Footer({ onNavigate, language = 'en-GB' }: FooterProps) {
           ))}
         </nav>
 
-        <p className="text-xs text-[#6B7485]">© 2026 Dallara Spec Series</p>
+        <p
+          onClick={handleCopyrightClick}
+          className="text-xs text-[#6B7485] select-none"
+        >
+          © 2026 Dallara Spec Series
+        </p>
       </div>
     </footer>
   );

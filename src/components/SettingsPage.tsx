@@ -47,6 +47,125 @@ interface SettingsPageProps {
   onOpenBugCentre?: () => void;
 }
 
+type NotifStatus =
+  | 'granted'
+  | 'denied'
+  | 'default'
+  | 'ios-install-required'
+  | 'iframe-blocked'
+  | 'insecure-context'
+  | 'unsupported';
+
+interface FeedbackMessage {
+  type: 'success' | 'info' | 'error';
+  text: string;
+}
+
+function isIosDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return (
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+function isStandaloneMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = navigator as Navigator & { standalone?: boolean };
+  return (
+    Boolean(nav.standalone) ||
+    window.matchMedia?.('(display-mode: standalone)').matches
+  );
+}
+
+function isEmbeddedIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function getNotificationStatus(): NotifStatus {
+  if (typeof window === 'undefined') return 'unsupported';
+  if (!window.isSecureContext) return 'insecure-context';
+
+  const hasNotificationApi = 'Notification' in window;
+  if (hasNotificationApi && Notification.permission === 'granted') {
+    return 'granted';
+  }
+
+  if (isEmbeddedIframe()) {
+    return 'iframe-blocked';
+  }
+
+  if (!hasNotificationApi) {
+    return isIosDevice() && !isStandaloneMode()
+      ? 'ios-install-required'
+      : 'unsupported';
+  }
+
+  return Notification.permission;
+}
+
+function requestNotificationPermissionCompat(): Promise<NotificationPermission> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return Promise.reject(new Error('unsupported'));
+  }
+  return new Promise((resolve, reject) => {
+    try {
+      const maybePromise = Notification.requestPermission((result) => {
+        resolve(result);
+      });
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        maybePromise.then(resolve).catch(reject);
+      }
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+async function deliverDeviceNotification(
+  title: string,
+  options: NotificationOptions
+): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const existingReg = await navigator.serviceWorker.getRegistration();
+      const reg =
+        existingReg ||
+        (await Promise.race<ServiceWorkerRegistration | null>([
+          navigator.serviceWorker.ready,
+          new Promise<null>((resolve) =>
+            window.setTimeout(() => resolve(null), 2500)
+          ),
+        ]));
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, options);
+        return true;
+      }
+    } catch {
+      // Fall through to the Window Notification constructor on desktop browsers.
+    }
+  }
+
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    new Notification(title, options);
+    return true;
+  }
+
+  return false;
+}
+
+function feedbackTextClass(type: FeedbackMessage['type']): string {
+  if (type === 'success') return 'text-[#34A853]';
+  if (type === 'info') return 'text-[#EAB308]';
+  return 'text-[#FF6B00]';
+}
+
 const NOTIFICATION_ITEMS: {
   key: keyof NotificationPrefs;
   title: string;
@@ -116,10 +235,16 @@ export function SettingsPage({
     settings.avatarUrl.startsWith('https://') ? settings.avatarUrl : ''
   );
   const [avatarImgFailed, setAvatarImgFailed] = useState(false);
-  const [avatarFeedback, setAvatarFeedback] = useState('');
+  const [avatarFeedback, setAvatarFeedback] = useState<FeedbackMessage | null>(
+    null
+  );
   const [downloadingIcon, setDownloadingIcon] = useState(false);
-  const [notifPermission, setNotifPermission] = useState<string>('unsupported');
-  const [notifFeedback, setNotifFeedback] = useState('');
+  const [notifPermission, setNotifPermission] = useState<NotifStatus>(() =>
+    getNotificationStatus()
+  );
+  const [notifFeedback, setNotifFeedback] = useState<FeedbackMessage | null>(
+    null
+  );
   const [savedBanner, setSavedBanner] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -139,10 +264,36 @@ export function SettingsPage({
   );
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setNotifPermission(Notification.permission);
+    const syncPermission = () => {
+      setNotifPermission(getNotificationStatus());
+    };
+
+    syncPermission();
+    window.addEventListener('focus', syncPermission);
+    document.addEventListener('visibilitychange', syncPermission);
+
+    let permStatus: PermissionStatus | null = null;
+    let active = true;
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'notifications' as PermissionName })
+        .then((status) => {
+          if (!active) return;
+          permStatus = status;
+          permStatus.onchange = syncPermission;
+        })
+        .catch(() => {
+          // Permissions API not supported on all browsers (e.g. older Safari).
+        });
     }
+
     return () => {
+      active = false;
+      window.removeEventListener('focus', syncPermission);
+      document.removeEventListener('visibilitychange', syncPermission);
+      if (permStatus) {
+        permStatus.onchange = null;
+      }
       if (savedTimerRef.current !== null) {
         window.clearTimeout(savedTimerRef.current);
       }
@@ -235,9 +386,12 @@ export function SettingsPage({
   const handleAvatarUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setAvatarFeedback('');
+    setAvatarFeedback(null);
     if (!file.type.startsWith('image/')) {
-      setAvatarFeedback('Please pick a PNG, JPEG, or WebP image file.');
+      setAvatarFeedback({
+        type: 'error',
+        text: 'Please pick a PNG, JPEG, or WebP image file.',
+      });
       return;
     }
     try {
@@ -245,10 +399,13 @@ export function SettingsPage({
       setAvatarImgFailed(false);
       onUpdateSettings({ avatarUrl: dataUrl });
       setAvatarUrlInput('');
-      setAvatarFeedback('Profile photo updated.');
+      setAvatarFeedback({ type: 'success', text: 'Profile photo updated.' });
       flashSaved();
     } catch {
-      setAvatarFeedback('Could not load that image. Please try another file.');
+      setAvatarFeedback({
+        type: 'error',
+        text: 'Could not load that image. Please try another file.',
+      });
     } finally {
       e.target.value = '';
     }
@@ -259,16 +416,19 @@ export function SettingsPage({
     if (!trimmed) {
       setAvatarImgFailed(false);
       onUpdateSettings({ avatarUrl: '' });
-      setAvatarFeedback('Profile photo cleared.');
+      setAvatarFeedback({ type: 'success', text: 'Profile photo cleared.' });
       return;
     }
     if (!trimmed.startsWith('https://')) {
-      setAvatarFeedback('Image link must start with https://');
+      setAvatarFeedback({
+        type: 'error',
+        text: 'Image link must start with https://',
+      });
       return;
     }
     setAvatarImgFailed(false);
     onUpdateSettings({ avatarUrl: trimmed });
-    setAvatarFeedback('Profile photo link saved.');
+    setAvatarFeedback({ type: 'success', text: 'Profile photo link saved.' });
     flashSaved();
   };
 
@@ -288,48 +448,128 @@ export function SettingsPage({
     }
   };
 
+  const explainNotificationStatus = (status: NotifStatus): FeedbackMessage => {
+    switch (status) {
+      case 'ios-install-required':
+        return {
+          type: 'info',
+          text: 'On iPhone or iPad, tap Share → Add to Home Screen first, then open DSS Racing from your Home Screen to enable notifications.',
+        };
+      case 'iframe-blocked':
+        return {
+          type: 'info',
+          text: 'Notifications cannot be enabled inside an embedded preview frame. Open the live site directly in your browser (dallara-spec-series.vercel.app) and try again.',
+        };
+      case 'insecure-context':
+        return {
+          type: 'error',
+          text: 'Notifications require a secure HTTPS connection.',
+        };
+      case 'denied':
+        return {
+          type: 'error',
+          text: 'Notifications are blocked for this site. Re-enable them in your phone or browser settings, then return here.',
+        };
+      case 'granted':
+        return {
+          type: 'success',
+          text: 'Notifications are enabled for this device.',
+        };
+      case 'unsupported':
+      default:
+        return {
+          type: 'error',
+          text: 'This browser does not support device notifications.',
+        };
+    }
+  };
+
   const handleRequestNotifications = async () => {
-    setNotifFeedback('');
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setNotifFeedback('This browser does not support device notifications.');
+    setNotifFeedback(null);
+    const status = getNotificationStatus();
+    setNotifPermission(status);
+
+    if (
+      status === 'ios-install-required' ||
+      status === 'iframe-blocked' ||
+      status === 'insecure-context' ||
+      status === 'unsupported' ||
+      status === 'denied' ||
+      status === 'granted'
+    ) {
+      setNotifFeedback(explainNotificationStatus(status));
       return;
     }
+
     try {
-      const result = await Notification.requestPermission();
+      const result = await requestNotificationPermissionCompat();
       setNotifPermission(result);
       if (result === 'granted') {
-        setNotifFeedback('Notifications enabled for this device.');
+        setNotifFeedback({
+          type: 'success',
+          text: 'Notifications enabled for this device.',
+        });
       } else if (result === 'denied') {
-        setNotifFeedback(
-          'Notifications are blocked. Re-enable them in your phone or browser settings.'
-        );
+        setNotifFeedback(explainNotificationStatus('denied'));
+      } else {
+        setNotifFeedback({
+          type: 'info',
+          text: 'Permission prompt was dismissed. Tap Enable Notifications when you are ready.',
+        });
       }
     } catch {
-      setNotifFeedback('Unable to request notification permission right now.');
+      setNotifFeedback({
+        type: 'error',
+        text: 'Unable to request notification permission right now. Please check your browser settings.',
+      });
     }
   };
 
   const handleTestNotification = async () => {
-    setNotifFeedback('');
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setNotifFeedback('This browser does not support device notifications.');
+    setNotifFeedback(null);
+    let status = getNotificationStatus();
+    setNotifPermission(status);
+
+    if (status === 'default') {
+      try {
+        const result = await requestNotificationPermissionCompat();
+        status = result;
+        setNotifPermission(result);
+      } catch {
+        setNotifFeedback({
+          type: 'error',
+          text: 'Unable to request notification permission right now. Please check your browser settings.',
+        });
+        return;
+      }
+    }
+
+    if (status !== 'granted') {
+      setNotifFeedback(explainNotificationStatus(status));
       return;
     }
-    if (Notification.permission !== 'granted') {
-      setNotifFeedback('Enable notifications first to send a test alert.');
-      return;
-    }
+
     try {
-      const customIcon = await renderCustomIconDataUrl(settings.iconBg, 192, true);
-      new Notification('Dallara Spec Series', {
+      const sent = await deliverDeviceNotification('Dallara Spec Series', {
         body: 'Test alert active — your device is ready for DSS race weekend notifications.',
-        icon: customIcon || '/pwa-192x192.png',
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
+        tag: 'dss-test-alert',
+        data: { url: '/' },
       });
-      setNotifFeedback('Test alert sent.');
+      if (sent) {
+        setNotifFeedback({ type: 'success', text: 'Test alert sent.' });
+      } else {
+        setNotifFeedback({
+          type: 'error',
+          text: 'Could not display a notification on this browser.',
+        });
+      }
     } catch {
-      setNotifFeedback(
-        'Your browser requires an installed app or service worker to show alerts.'
-      );
+      setNotifFeedback({
+        type: 'error',
+        text: 'Your browser blocked the test alert. Try reopening the installed app from your Home Screen.',
+      });
     }
   };
 
@@ -476,7 +716,7 @@ export function SettingsPage({
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
               <p className="text-[11px] text-[#9AA3B2] max-w-md leading-relaxed">
-                This updates your header emblem, tab favicon, and the PWA install / Apple Touch icon automatically. Because iOS and Android lock an icon once added to your home screen, choose your style first and then install (or re-add) the app — or download the 512×512 PNG for custom shortcuts.
+                This updates your header emblem, tab favicon, and the PWA install / Apple Touch icon automatically. Because iOS and Android lock an icon once added to your Home Screen, choose your style first and then install (or re-add) the app — or download the 512×512 PNG for custom shortcuts.
               </p>
               <button
                 type="button"
@@ -485,7 +725,7 @@ export function SettingsPage({
                 className="px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-white font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
-                {downloadingIcon ? 'Preparing...' : t(lang, 'settings.downloadIcon')}
+                {downloadingIcon ? 'Preparing…' : t(lang, 'settings.downloadIcon')}
               </button>
             </div>
           </div>
@@ -528,9 +768,10 @@ export function SettingsPage({
                   alt={displayLabel}
                   onError={() => {
                     setAvatarImgFailed(true);
-                    setAvatarFeedback(
-                      'That image link could not be loaded. Try a different HTTPS URL or upload a photo.'
-                    );
+                    setAvatarFeedback({
+                      type: 'error',
+                      text: 'That image link could not be loaded. Try a different HTTPS URL or upload a photo.',
+                    });
                   }}
                   className="w-full h-full object-cover"
                 />
@@ -556,7 +797,10 @@ export function SettingsPage({
                   onClick={() => {
                     onUpdateSettings({ avatarUrl: '' });
                     setAvatarUrlInput('');
-                    setAvatarFeedback('Custom photo removed.');
+                    setAvatarFeedback({
+                      type: 'success',
+                      text: 'Custom photo removed.',
+                    });
                     flashSaved();
                   }}
                   aria-label="Remove profile photo"
@@ -627,7 +871,11 @@ export function SettingsPage({
                 </button>
               </div>
               {avatarFeedback && (
-                <p className="text-xs text-[#FF6B00] mt-1.5">{avatarFeedback}</p>
+                <p
+                  className={`text-xs mt-1.5 ${feedbackTextClass(avatarFeedback.type)}`}
+                >
+                  {avatarFeedback.text}
+                </p>
               )}
             </div>
           </div>
@@ -653,18 +901,28 @@ export function SettingsPage({
             className={`self-start text-[11px] font-mono-num uppercase px-2.5 py-1 rounded-sm border ${
               notifPermission === 'granted'
                 ? 'border-[#34A853]/50 text-[#34A853] bg-[#34A853]/10'
-                : notifPermission === 'denied'
+                : notifPermission === 'denied' ||
+                    notifPermission === 'insecure-context'
                   ? 'border-[#FF6B00]/50 text-[#FF6B00] bg-[#FF6B00]/10'
-                  : 'border-white/15 text-[#9AA3B2] bg-[#0A0B0E]'
+                  : notifPermission === 'ios-install-required' ||
+                      notifPermission === 'iframe-blocked'
+                    ? 'border-[#EAB308]/50 text-[#EAB308] bg-[#EAB308]/10'
+                    : 'border-white/15 text-[#9AA3B2] bg-[#0A0B0E]'
             }`}
           >
             {notifPermission === 'granted'
               ? 'Device Enabled'
               : notifPermission === 'denied'
                 ? 'Blocked in Browser'
-                : notifPermission === 'unsupported'
-                  ? 'Not Supported'
-                  : 'Permission Needed'}
+                : notifPermission === 'ios-install-required'
+                  ? 'Needs Home Screen'
+                  : notifPermission === 'iframe-blocked'
+                    ? 'Open in Browser'
+                    : notifPermission === 'insecure-context'
+                      ? 'HTTPS Required'
+                      : notifPermission === 'unsupported'
+                        ? 'Not Supported'
+                        : 'Permission Needed'}
           </span>
         </div>
 
@@ -672,11 +930,10 @@ export function SettingsPage({
           <button
             type="button"
             onClick={handleRequestNotifications}
-            disabled={notifPermission === 'unsupported'}
-            className="px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-white font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-white font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm cursor-pointer"
           >
             {notifPermission === 'granted'
-              ? 'Refresh Permission'
+              ? 'Check Permission'
               : 'Enable Notifications'}
           </button>
           <button
@@ -689,7 +946,9 @@ export function SettingsPage({
         </div>
 
         {notifFeedback && (
-          <p className="text-xs text-[#FF6B00]">{notifFeedback}</p>
+          <p className={`text-xs ${feedbackTextClass(notifFeedback.type)}`}>
+            {notifFeedback.text}
+          </p>
         )}
 
         <div className="divide-y divide-white/10 border border-white/10 bg-[#0A0B0E] rounded-md">
@@ -1060,7 +1319,7 @@ export function SettingsPage({
                 onResetSettings();
                 setAvatarUrlInput('');
                 setAvatarImgFailed(false);
-                setAvatarFeedback('');
+                setAvatarFeedback(null);
                 setLocaleQuery('');
                 setLocaleMenuOpen(false);
                 setConfirmReset(false);

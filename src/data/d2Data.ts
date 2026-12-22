@@ -57,17 +57,6 @@ export const D2_TEAMS: D2Team[] = [
     fantasyPrice: 28.0,
   },
   {
-    id: 'wistula-racing',
-    name: 'WISTULA RACING',
-    shortName: 'WST',
-    type: 'Independent Team',
-    primaryColor: '#0B4DA2',
-    secondaryColor: '#F5F7FA',
-    logoUrl: '/assets/aistudio/IMG_3629_3058b9f8.jpeg',
-    colorsConfirmed: true,
-    fantasyPrice: 18.0,
-  },
-  {
     id: 'palith',
     name: 'PALITH',
     shortName: 'PLT',
@@ -139,17 +128,7 @@ export const D2_DRIVERS: D2Driver[] = [
     number: '44',
     teamId: 'eonix-academy',
     role: 'Reserve',
-    fantasyPrice: 16.0,
-  },
-
-  // WISTULA RACING
-  {
-    id: 'd2-prezydent',
-    name: 'PREZYDENT',
-    number: '10',
-    teamId: 'wistula-racing',
-    role: 'Main Driver',
-    fantasyPrice: 24.5,
+    fantasyPrice: 8.5,
   },
 
   // PALITH
