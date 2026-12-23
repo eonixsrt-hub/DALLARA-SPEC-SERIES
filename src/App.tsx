@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -408,9 +409,25 @@ function AppInner() {
       }
     };
 
-    const loadWelcomeConfig = async () => {
-      try {
-        const snap = await getDoc(doc(db, 'siteConfig', 'welcome'));
+    await Promise.allSettled([
+      loadNews(),
+      loadResults(),
+      loadLeaderboard(),
+      loadD2Results(),
+      loadD2Leaderboard(),
+      loadTeamOverrides(),
+      loadDriverOverrides(),
+      loadDotdVotes(),
+      loadSeasonArchives(),
+    ]);
+  }, []);
+
+  // Keep the opening welcome page synced live for every visitor (signed in or out)
+  useEffect(() => {
+    const welcomeRef = doc(db, 'siteConfig', 'welcome');
+    const unsubscribe = onSnapshot(
+      welcomeRef,
+      (snap) => {
         if (snap.exists()) {
           const data = snap.data() as Partial<WelcomeConfig>;
           setWelcomeConfig({
@@ -423,23 +440,12 @@ function AppInner() {
           setWelcomeConfig(DEFAULT_WELCOME_CONFIG);
           setWelcomeHasDoc(false);
         }
-      } catch (error) {
-        console.warn('Could not load welcome config:', error);
+      },
+      (error) => {
+        console.warn('Could not sync welcome config:', error);
       }
-    };
-
-    await Promise.allSettled([
-      loadNews(),
-      loadResults(),
-      loadLeaderboard(),
-      loadD2Results(),
-      loadD2Leaderboard(),
-      loadTeamOverrides(),
-      loadDriverOverrides(),
-      loadDotdVotes(),
-      loadSeasonArchives(),
-      loadWelcomeConfig(),
-    ]);
+    );
+    return unsubscribe;
   }, []);
 
   useEffect(() => {
@@ -1296,7 +1302,9 @@ function AppInner() {
   const handleSaveWelcome = async (
     next: Omit<WelcomeConfig, 'id' | 'updatedBy' | 'createdAt' | 'updatedAt'>
   ) => {
-    if (!user || !isAdmin) return;
+    if (!user || !isAdmin) {
+      throw new Error('Only signed-in editors can update the opening page.');
+    }
     const path = 'siteConfig/welcome';
     const ref = doc(db, 'siteConfig', 'welcome');
     let docExists = welcomeHasDoc;

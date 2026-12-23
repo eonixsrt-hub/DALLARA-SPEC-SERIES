@@ -225,20 +225,30 @@ export function WelcomeEditorModal({
       }
 
       const trimmedImageUrl = draft.imageUrl.trim();
-      if (
-        trimmedImageUrl &&
-        !trimmedImageUrl.startsWith('https://') &&
-        !trimmedImageUrl.startsWith('data:image/')
-      ) {
-        throw new Error('Photo link must start with https:// or be uploaded from your device.');
+      if (trimmedImageUrl) {
+        if (
+          !trimmedImageUrl.startsWith('https://') &&
+          !trimmedImageUrl.startsWith('data:image/')
+        ) {
+          throw new Error('Photo link must start with https:// or be uploaded from your device.');
+        }
+        if (trimmedImageUrl.startsWith('https://') && trimmedImageUrl.length > 500) {
+          throw new Error('Photo link must be 500 characters or shorter. Try uploading the photo directly.');
+        }
       }
-      if (
-        draft.mediaType === 'video' &&
-        finalVideoUrl &&
-        !finalVideoUrl.startsWith('https://') &&
-        !finalVideoUrl.startsWith('data:video/')
-      ) {
-        throw new Error('Video link must start with https:// or be uploaded from your device.');
+      if (draft.mediaType === 'video' && finalVideoUrl) {
+        if (
+          !finalVideoUrl.startsWith('https://') &&
+          !finalVideoUrl.startsWith('data:video/')
+        ) {
+          throw new Error('Video link must start with https:// or be uploaded from your device.');
+        }
+        if (finalVideoUrl.startsWith('https://') && finalVideoUrl.length > 800) {
+          throw new Error('Video link must be 800 characters or shorter.');
+        }
+        if (finalVideoUrl.startsWith('data:video/') && finalVideoUrl.length > 640000) {
+          throw new Error('Inline video clip is too large. Try a shorter clip under 450 KB.');
+        }
       }
 
       await onSave({
@@ -293,7 +303,7 @@ export function WelcomeEditorModal({
               Edit Opening Page
             </h2>
             <p className="text-xs text-[#9AA3B2] mt-1">
-              Choose a photo or video from your camera roll and update the welcome text.
+              Saves live to Firestore so everyone opening the site sees your photo, video, and wording.
             </p>
           </div>
           <button
