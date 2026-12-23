@@ -32,13 +32,24 @@ import {
   SeasonArchive,
   TierMode,
 } from '../types/league';
+import { CalendarCarousel } from './CalendarCarousel';
 import { D2FantasySection } from './D2FantasySection';
 import { D2RaceResultModal } from './D2RaceResultModal';
 import { DriverOfTheDayBox } from './DriverOfTheDayBox';
+import { RevealLine } from './MotionText';
 import { HeadToHeadSection, SeasonArchiveSection } from './HeadToHeadArchiveSection';
 import { PageBanner } from './PageBanner';
+import { RewardsSection } from './RewardsSection';
 
-export type D2Tab = 'overview' | 'calendar' | 'teams' | 'standings' | 'fantasy' | 'h2h' | 'archive';
+export type D2Tab =
+  | 'overview'
+  | 'calendar'
+  | 'teams'
+  | 'standings'
+  | 'rewards'
+  | 'fantasy'
+  | 'h2h'
+  | 'archive';
 
 interface D2PageProps {
   d2Teams?: D2Team[];
@@ -114,6 +125,7 @@ const D2_TABS: { id: D2Tab; label: string }[] = [
   { id: 'calendar', label: 'CALENDAR (8)' },
   { id: 'teams', label: 'TEAMS & DRIVERS' },
   { id: 'standings', label: 'STANDINGS' },
+  { id: 'rewards', label: 'REWARDS' },
   { id: 'fantasy', label: 'FANTASY' },
   { id: 'h2h', label: 'H2H' },
   { id: 'archive', label: 'ARCHIVE' },
@@ -293,30 +305,34 @@ export function D2Page({
           <>
             <section className="f1-panel-bg border border-white/12 rounded-sm p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="min-w-0 max-w-3xl">
-                <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#FF6B00] mb-2">
-                  {nextRound.roundNumber === 1 ? 'Season 1 Opener' : 'Next Race'} · Round{' '}
-                  {nextRound.roundNumber}
-                </p>
-                <h2 className="font-display-italic text-4xl sm:text-5xl uppercase text-[#F5F7FA] leading-none mb-3">
-                  {nextRound.circuit}
-                </h2>
+                <RevealLine delayMs={30}>
+                  <p className="font-mono-num text-xs font-semibold tracking-[0.08em] text-[#FF6B00] mb-2">
+                    {nextRound.roundNumber === 1 ? 'Season 1 opener' : 'Next race'} · Round{' '}
+                    {nextRound.roundNumber}
+                  </p>
+                </RevealLine>
+                <RevealLine delayMs={100}>
+                  <h2 className="font-display font-extrabold text-4xl sm:text-5xl text-[#F5F7FA] leading-none mb-3 text-balance">
+                    {nextRound.circuit}
+                  </h2>
+                </RevealLine>
                 <p className="text-sm sm:text-base text-[#B6BDC9] leading-relaxed">
                   {nextRound.country} · {nextRound.dateLabel} · {D2_RACE_TIME_LABEL} ·{' '}
                   {nextRound.lengthKm} km · {nextRound.turns} turns. Dallara 2 drivers
-                  must attend at least 6 of 8 rounds (75%).
+                  need to race in at least 6 of 8 rounds.
                 </p>
                 <div className="flex flex-wrap items-center gap-3 mt-6">
                   <button
                     type="button"
                     onClick={() => setTab('calendar')}
-                    className="px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-white font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm transition-colors cursor-pointer"
+                    className="px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-white text-xs font-semibold rounded-sm transition-colors cursor-pointer"
                   >
                     View 8-Round Calendar
                   </button>
                   <button
                     type="button"
                     onClick={() => setTab('fantasy')}
-                    className="px-4 py-2 bg-[#1A1E27] hover:bg-[#232936] border border-white/12 text-[#F5F7FA] font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+                    className="px-4 py-2 bg-[#1A1E27] hover:bg-[#232936] border border-white/12 text-[#F5F7FA] text-xs font-semibold rounded-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <Trophy className="w-3.5 h-3.5 text-[#FF6B00]" />
                     DSS2 Fantasy
@@ -324,7 +340,7 @@ export function D2Page({
                   <button
                     type="button"
                     onClick={() => onNavigate('rules')}
-                    className="px-4 py-2 bg-[#1A1E27] hover:bg-[#232936] border border-white/12 text-[#F5F7FA] font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+                    className="px-4 py-2 bg-[#1A1E27] hover:bg-[#232936] border border-white/12 text-[#F5F7FA] text-xs font-semibold rounded-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <BookOpen className="w-3.5 h-3.5" />
                     Rulebook
@@ -332,7 +348,7 @@ export function D2Page({
                   <button
                     type="button"
                     onClick={onSwitchToD1}
-                    className="px-4 py-2 bg-[#0A0B0E] hover:bg-[#1A1E27] border border-white/12 text-[#D1D7E0] font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+                    className="px-4 py-2 bg-[#0A0B0E] hover:bg-[#1A1E27] border border-white/12 text-[#D1D7E0] text-xs font-semibold rounded-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     Switch to D1
@@ -342,11 +358,13 @@ export function D2Page({
 
               <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-4 shrink-0">
                 <div className="border border-white/12 bg-[#0A0B0E]/85 rounded-sm px-7 py-4 text-center min-w-[200px]">
-                  <p className="font-display-italic text-4xl uppercase text-[#F5F7FA] leading-none">
-                    {isRaceDay ? 'ON NOW' : countdown}
-                  </p>
-                  <p className="font-display italic font-bold text-[11px] tracking-[0.14em] uppercase text-[#9AA3B2] mt-1.5">
-                    {isRaceDay ? 'RACE DAY' : 'LIGHTS OUT IN'}
+                  <RevealLine delayMs={120}>
+                    <p className="font-display font-extrabold font-mono-num text-4xl text-[#F5F7FA] leading-none">
+                      {isRaceDay ? 'On Now' : countdown}
+                    </p>
+                  </RevealLine>
+                  <p className="text-xs font-medium text-[#9AA3B2] mt-1.5">
+                    {isRaceDay ? 'Race day' : 'Lights out in'}
                   </p>
                 </div>
                 <svg
@@ -397,16 +415,16 @@ export function D2Page({
                 { label: 'Rounds', value: `${D2_CALENDAR.length}` },
                 { label: 'Teams', value: `${d2Teams.length}` },
                 { label: 'Drivers', value: `${d2Drivers.length}` },
-                { label: 'Classified', value: `${completedCount} / ${D2_CALENDAR.length}` },
+                { label: 'Rounds run', value: `${completedCount} / ${D2_CALENDAR.length}` },
               ].map((stat) => (
                 <div
                   key={stat.label}
                   className="border border-white/10 bg-[#12141A] rounded-sm px-5 py-4"
                 >
-                  <p className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#9AA3B2]">
+                  <p className="text-xs font-medium text-[#9AA3B2]">
                     {stat.label}
                   </p>
-                  <p className="font-display-italic text-3xl sm:text-4xl text-[#F5F7FA] mt-1">
+                  <p className="font-display font-bold font-mono-num text-3xl sm:text-4xl text-[#F5F7FA] mt-1">
                     {stat.value}
                   </p>
                 </div>
@@ -533,86 +551,44 @@ export function D2Page({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {D2_CALENDAR.map((round) => {
+            <CalendarCarousel
+              rounds={D2_CALENDAR}
+              onSelectRound={(round) => setSelectedRound(round)}
+              variant="calendar"
+              label="DSS2 Season 1 calendar"
+              initialRoundId={nextRound.id}
+              highlightRoundId={nextRound.id}
+              datePrefix="SAT "
+              getStatusLabel={(round) => {
                 const res = d2ResultsByRound[round.id];
-                const hasResult = Boolean(res?.published && res.raceOrder.length > 0);
-                return (
-                  <div
-                    key={round.id}
-                    onClick={() => setSelectedRound(round)}
-                    className="border border-white/10 hover:border-[#FF6B00]/60 bg-[#12141A] rounded-md p-6 flex flex-col justify-between gap-5 cursor-pointer transition-colors"
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3B2] mb-2">
-                          <span className="font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
-                            Round {round.roundNumber}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{round.country}</span>
-                          {hasResult && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-emerald-400 font-semibold">
-                                Classified
-                              </span>
-                            </>
-                          )}
-                          {round.isSeasonFinale && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-[#F5F7FA] font-semibold">
-                                Season Finale
-                              </span>
-                            </>
-                          )}
-                        </div>
-                        <h3 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA] leading-tight">
-                          {round.circuit}
-                        </h3>
-                        <p className="text-sm text-[#9AA3B2] mt-1">{round.name}</p>
-                      </div>
-                      <svg
-                        viewBox="0 0 100 80"
-                        className="w-28 h-20 shrink-0"
-                        fill="none"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d={round.trackPathSvg}
-                          stroke="#F5F7FA"
-                          strokeOpacity="0.85"
-                          strokeWidth="2.6"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </div>
-                    <div className="pt-4 border-t border-white/8 flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <span className="font-mono-num text-[#D1D7E0]">
-                        SAT {round.dateLabel} · 4:00 PM GMT
-                      </span>
-                      <div className="flex items-center gap-3">
-                        <span className="text-[#9AA3B2]">
-                          {round.lengthKm} km · {round.turns} turns
-                        </span>
-                        <a
-                          href={getD2GoogleCalendarUrl(round)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-[#FF6B00] hover:text-[#E05E00] font-semibold inline-flex items-center gap-1 transition-colors"
-                        >
-                          <CalendarPlus className="w-3.5 h-3.5" />
-                          Add
-                        </a>
-                      </div>
-                    </div>
-                  </div>
+                const hasResult = Boolean(
+                  res?.published && res.raceOrder.length > 0
                 );
-              })}
-            </div>
+                if (!hasResult) return null;
+                return (
+                  <span className="text-emerald-400 font-semibold">
+                    Classified
+                  </span>
+                );
+              }}
+              renderFooterRight={(round) => (
+                <div className="flex items-center gap-3">
+                  <span className="text-[#9AA3B2]">
+                    {round.lengthKm} km · {round.turns} turns
+                  </span>
+                  <a
+                    href={getD2GoogleCalendarUrl(round)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-[#FF6B00] hover:text-[#E05E00] font-semibold inline-flex items-center gap-1 transition-colors"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5" />
+                    Add
+                  </a>
+                </div>
+              )}
+            />
           </section>
         )}
 
@@ -941,6 +917,28 @@ export function D2Page({
             onSignIn={onSignIn}
             onSaveSquad={onSaveD2Squad}
             onDeleteSquad={onDeleteD2Squad}
+          />
+        )}
+
+        {/* REWARDS */}
+        {tab === 'rewards' && (
+          <RewardsSection
+            tier="d2"
+            rounds={D2_CALENDAR}
+            drivers={d2Drivers.map((d) => {
+              const t = d2Teams.find((tm) => tm.id === d.teamId);
+              return {
+                id: d.id,
+                name: d.name,
+                number: d.number,
+                teamId: d.teamId,
+                teamName: t?.name || 'DSS2 Team',
+                primaryColor: t?.primaryColor || '#FF6B00',
+              };
+            })}
+            results={d2Results}
+            dotdVotes={dotdVotes}
+            onOpenDriver={onOpenDriver}
           />
         )}
 

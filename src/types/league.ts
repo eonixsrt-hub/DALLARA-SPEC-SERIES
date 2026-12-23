@@ -90,6 +90,8 @@ export interface NewsArticle {
   authorName: string;
   imageKey: ImageKey;
   imageUrl?: string;
+  videoUrl?: string;
+  mediaType?: 'image' | 'video';
   status: 'published' | 'draft';
   featured: boolean;
   readMinutes: number;
@@ -237,6 +239,21 @@ export interface PriceQuote {
   lastDelta: number; // change from previous round
   history: { roundNumber: number; label: string; price: number }[];
   recentForm: (number | null)[]; // last 3 race positions
+}
+
+export interface WelcomeConfig {
+  id: 'welcome';
+  heading: string;
+  subheading: string;
+  description: string;
+  nextLabel: string;
+  mediaType: 'image' | 'video';
+  imageKey: ImageKey;
+  imageUrl: string;
+  videoUrl: string;
+  updatedBy?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export const ADMIN_EMAIL = 'eonixsrt@gmail.com';

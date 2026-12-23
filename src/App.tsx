@@ -47,6 +47,11 @@ import {
 } from './components/TeamEditorModal';
 import { TeamsPage, TeamsViewTab } from './components/TeamsPage';
 import { TopBar } from './components/TopBar';
+import {
+  DEFAULT_WELCOME_CONFIG,
+  WelcomeEditorModal,
+} from './components/WelcomeEditorModal';
+import { WelcomeSplashPage } from './components/WelcomeSplashPage';
 import { D2_CALENDAR } from './data/d2Data';
 import { CALENDAR, DEFAULT_NEWS, DEFAULT_RESULTS } from './data/leagueData';
 import { useFollowedDrivers } from './hooks/useFollowedDrivers';
@@ -90,6 +95,7 @@ import {
   RaceRound,
   SeasonArchive,
   TierMode,
+  WelcomeConfig,
 } from './types/league';
 
 function AppInner() {
@@ -111,6 +117,13 @@ function AppInner() {
   const [driverOverrides, setDriverOverrides] = useState<LeagueDriverOverride[]>([]);
   const [dotdVotes, setDotdVotes] = useState<DotdVote[]>([]);
   const [seasonArchives, setSeasonArchives] = useState<SeasonArchive[]>([]);
+  const [welcomeConfig, setWelcomeConfig] = useState<WelcomeConfig>(
+    DEFAULT_WELCOME_CONFIG
+  );
+  const [welcomeHasDoc, setWelcomeHasDoc] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(true);
+  const [welcomeExiting, setWelcomeExiting] = useState(false);
+  const [welcomeEditorOpen, setWelcomeEditorOpen] = useState(false);
   const [bugReports, setBugReports] = useState<BugReport[]>([]);
   const [bugReportsLoading, setBugReportsLoading] = useState(false);
 
@@ -131,7 +144,7 @@ function AppInner() {
     mode: 'driver' | 'team';
     id: string;
   } | null>(null);
-  const [teamsSubTabOverride, setTeamsSubTabOverride] = useState<'h2h' | 'archive' | null>(null);
+  const [teamsSubTabOverride, setTeamsSubTabOverride] = useState<'rewards' | 'h2h' | 'archive' | null>(null);
   const [d2RequestedTab, setD2RequestedTab] = useState<D2Tab | null>(null);
   const [initialH2HDriverId, setInitialH2HDriverId] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -395,6 +408,26 @@ function AppInner() {
       }
     };
 
+    const loadWelcomeConfig = async () => {
+      try {
+        const snap = await getDoc(doc(db, 'siteConfig', 'welcome'));
+        if (snap.exists()) {
+          const data = snap.data() as Partial<WelcomeConfig>;
+          setWelcomeConfig({
+            ...DEFAULT_WELCOME_CONFIG,
+            ...data,
+            id: 'welcome',
+          });
+          setWelcomeHasDoc(true);
+        } else {
+          setWelcomeConfig(DEFAULT_WELCOME_CONFIG);
+          setWelcomeHasDoc(false);
+        }
+      } catch (error) {
+        console.warn('Could not load welcome config:', error);
+      }
+    };
+
     await Promise.allSettled([
       loadNews(),
       loadResults(),
@@ -405,6 +438,7 @@ function AppInner() {
       loadDriverOverrides(),
       loadDotdVotes(),
       loadSeasonArchives(),
+      loadWelcomeConfig(),
     ]);
   }, []);
 
@@ -926,6 +960,8 @@ function AppInner() {
     authorName: string;
     imageKey: ImageKey;
     imageUrl?: string;
+    videoUrl?: string;
+    mediaType?: 'image' | 'video';
     status: 'published' | 'draft';
     featured: boolean;
     readMinutes: number;
@@ -942,6 +978,8 @@ function AppInner() {
       authorName: data.authorName,
       imageKey: data.imageKey,
       ...(data.imageUrl ? { imageUrl: data.imageUrl } : {}),
+      ...(data.videoUrl ? { videoUrl: data.videoUrl } : {}),
+      ...(data.mediaType ? { mediaType: data.mediaType } : {}),
       status: data.status,
       featured: data.featured,
       readMinutes: data.readMinutes,
@@ -1255,6 +1293,74 @@ function AppInner() {
     }
   };
 
+  const handleSaveWelcome = async (
+    next: Omit<WelcomeConfig, 'id' | 'updatedBy' | 'createdAt' | 'updatedAt'>
+  ) => {
+    if (!user || !isAdmin) return;
+    const path = 'siteConfig/welcome';
+    const ref = doc(db, 'siteConfig', 'welcome');
+    let docExists = welcomeHasDoc;
+    try {
+      const snap = await getDoc(ref);
+      docExists = snap.exists();
+      if (docExists) {
+        await updateDoc(ref, {
+          ...next,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          id: 'welcome',
+          ...next,
+          updatedBy: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      setWelcomeConfig({
+        id: 'welcome',
+        ...next,
+        updatedBy: user.uid,
+      });
+      setWelcomeHasDoc(true);
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
+        path
+      );
+      throw error;
+    }
+  };
+
+  const handleResetWelcome = async () => {
+    if (!user || !isAdmin) return;
+    const path = 'siteConfig/welcome';
+    try {
+      if (welcomeHasDoc) {
+        await deleteDoc(doc(db, 'siteConfig', 'welcome'));
+      }
+      setWelcomeConfig(DEFAULT_WELCOME_CONFIG);
+      setWelcomeHasDoc(false);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+      throw error;
+    }
+  };
+
+  const handleEnterSite = () => {
+    if (welcomeExiting) return;
+    setWelcomeExiting(true);
+    setTier('d1');
+    setActivePage('home');
+    window.setTimeout(() => {
+      setShowWelcome(false);
+      setWelcomeExiting(false);
+      window.scrollTo({ top: 0 });
+    }, 260);
+  };
+
   const handleSelectTeam = (teamId: string) => {
     setTeamsSubTabOverride(null);
     setPendingTeamFilter(teamId);
@@ -1447,7 +1553,7 @@ function AppInner() {
       : 'constructors');
 
   const handleChangeTeamsTab = (tab: TeamsViewTab) => {
-    if (tab === 'h2h' || tab === 'archive') {
+    if (tab === 'rewards' || tab === 'h2h' || tab === 'archive') {
       setTeamsSubTabOverride(tab);
       if (activePage !== 'teams' && activePage !== 'drivers' && activePage !== 'standings') {
         setActivePage('teams');
@@ -1459,6 +1565,29 @@ function AppInner() {
     else if (tab === 'drivers') setActivePage('drivers');
     else setActivePage('teams');
   };
+
+  if (showWelcome) {
+    return (
+      <>
+        <WelcomeSplashPage
+          config={welcomeConfig}
+          isAdmin={isAdmin}
+          exiting={welcomeExiting}
+          onNext={handleEnterSite}
+          onEdit={() => setWelcomeEditorOpen(true)}
+        />
+        {welcomeEditorOpen && isAdmin && (
+          <WelcomeEditorModal
+            open={welcomeEditorOpen}
+            config={welcomeConfig}
+            onClose={() => setWelcomeEditorOpen(false)}
+            onSave={handleSaveWelcome}
+            onReset={handleResetWelcome}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0A0B0E] text-[#F5F7FA]">
@@ -1613,6 +1742,7 @@ function AppInner() {
                 onClearInitialTeam={() => setPendingTeamFilter(null)}
                 initialH2HDriverId={initialH2HDriverId}
                 results={mergedResults}
+                dotdVotes={dotdVotes}
                 rounds={CALENDAR}
                 archives={seasonArchives}
                 roundsCompleted={completedRoundIds.size}
@@ -1707,6 +1837,12 @@ function AppInner() {
           setActivePage(page);
         }}
         language={settings.language}
+        isAdmin={isAdmin}
+        onOpenWelcome={() => {
+          setWelcomeExiting(false);
+          setShowWelcome(true);
+          window.scrollTo({ top: 0 });
+        }}
         onSecretRadio={() => setRadioSignal((n) => n + 1)}
         onSecretLights={() => setLightsFlashSignal((n) => n + 1)}
       />

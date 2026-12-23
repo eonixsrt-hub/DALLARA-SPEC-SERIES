@@ -5,6 +5,8 @@ import { PageRoute } from '../types/league';
 interface FooterProps {
   onNavigate: (page: PageRoute) => void;
   language?: AppLanguage;
+  isAdmin?: boolean;
+  onOpenWelcome?: () => void;
   onSecretRadio?: () => void;
   onSecretLights?: () => void;
 }
@@ -28,6 +30,8 @@ const FOOTER_LINKS: [PageRoute, TranslationKey][] = [
 export function Footer({
   onNavigate,
   language = 'en-GB',
+  isAdmin = false,
+  onOpenWelcome,
   onSecretRadio,
   onSecretLights,
 }: FooterProps) {
@@ -91,7 +95,7 @@ export function Footer({
 
         <nav
           aria-label="Footer navigation"
-          className="flex flex-wrap items-center gap-5 font-display italic font-bold text-sm tracking-[0.06em] text-[#9AA3B2]"
+          className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-sm font-medium text-[#9AA3B2]"
         >
           {FOOTER_LINKS.map(([route, labelKey]) => (
             <button
@@ -103,6 +107,15 @@ export function Footer({
               {t(language, labelKey)}
             </button>
           ))}
+          {isAdmin && onOpenWelcome && (
+            <button
+              type="button"
+              onClick={onOpenWelcome}
+              className="text-[#FF6B00] hover:text-[#F5F7FA] transition-colors cursor-pointer"
+            >
+              Opening Page
+            </button>
+          )}
         </nav>
 
         <p

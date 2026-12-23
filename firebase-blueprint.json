@@ -45,6 +45,16 @@
           "pattern": "^(|https://.{1,492}|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$",
           "description": "Optional external HTTPS photo URL or resized JPEG/PNG/WebP data URL uploaded from the editor's device."
         },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 640000,
+          "pattern": "^(|https://.{1,792}|data:video/(mp4|webm|quicktime);base64,[A-Za-z0-9+/=]+)$",
+          "description": "Optional uploaded video URL (Firebase Storage HTTPS URL or compact MP4/WebM/MOV clip data URL)."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["image", "video"]
+        },
         "status": {
           "type": "string",
           "enum": ["published", "draft"]
@@ -746,6 +756,80 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "WelcomeConfig": {
+      "title": "WelcomeConfig",
+      "description": "Editor-customisable standalone opening welcome page photo/video, heading, description, and NEXT button text.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["welcome"]
+        },
+        "heading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "subheading": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "nextLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["image", "video"]
+        },
+        "imageKey": {
+          "type": "string",
+          "enum": ["hero_fuji", "paddock_launch", "suzuka_action", "garage_detail", "fantasy_pitwall"]
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 160000,
+          "pattern": "^(|https://.{1,492}|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$"
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 640000,
+          "pattern": "^(|https://.{1,792}|data:video/(mp4|webm|quicktime);base64,[A-Za-z0-9+/=]+)$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "heading",
+        "subheading",
+        "description",
+        "nextLabel",
+        "mediaType",
+        "imageKey",
+        "imageUrl",
+        "videoUrl",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -796,6 +880,10 @@
     "/seasonArchives/{archiveId}": {
       "schema": { "$ref": "#/entities/SeasonArchive" },
       "description": "Completed season Hall of Fame snapshots for DSS1 and DSS2."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/WelcomeConfig" },
+      "description": "Public standalone opening welcome page configuration."
     }
   }
 }

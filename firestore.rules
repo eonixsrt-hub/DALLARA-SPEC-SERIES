@@ -52,7 +52,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'title', 'excerpt', 'body', 'category', 'authorName',
-          'imageKey', 'imageUrl', 'status', 'featured', 'readMinutes',
+          'imageKey', 'imageUrl', 'videoUrl', 'mediaType', 'status', 'featured', 'readMinutes',
           'publishedDateLabel', 'authorId', 'createdAt', 'updatedAt'
         ]) &&
         data.id is string && data.id.size() >= 2 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
@@ -67,6 +67,12 @@ service cloud.firestore {
           (data.imageUrl.size() <= 500 && data.imageUrl.matches('^https://.*')) ||
           (data.imageUrl.size() <= 160000 && data.imageUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
         ))) &&
+        (!('videoUrl' in data) || (data.videoUrl is string && (
+          data.videoUrl.size() == 0 ||
+          (data.videoUrl.size() <= 800 && data.videoUrl.matches('^https://.*')) ||
+          (data.videoUrl.size() <= 640000 && data.videoUrl.matches('^data:video/(mp4|webm|quicktime);base64,[A-Za-z0-9+/=]+$'))
+        ))) &&
+        (!('mediaType' in data) || data.mediaType in ['image', 'video']) &&
         data.status in ['published', 'draft'] &&
         data.featured is bool &&
         data.readMinutes is number && data.readMinutes >= 1 && data.readMinutes <= 30 &&
@@ -334,6 +340,40 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    // Validation blueprint: WelcomeConfig (public get on 'welcome', admin/editor write)
+    function isValidWelcomeConfig(data) {
+      return data.keys().hasAll([
+          'id', 'heading', 'subheading', 'description', 'nextLabel',
+          'mediaType', 'imageKey', 'imageUrl', 'videoUrl',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'heading', 'subheading', 'description', 'nextLabel',
+          'mediaType', 'imageKey', 'imageUrl', 'videoUrl',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == 'welcome' &&
+        data.heading is string && data.heading.size() >= 1 && data.heading.size() <= 60 &&
+        data.subheading is string && data.subheading.size() <= 80 &&
+        data.description is string && data.description.size() <= 360 &&
+        data.nextLabel is string && data.nextLabel.size() >= 1 && data.nextLabel.size() <= 24 &&
+        data.mediaType in ['image', 'video'] &&
+        data.imageKey in ['hero_fuji', 'paddock_launch', 'suzuka_action', 'garage_detail', 'fantasy_pitwall'] &&
+        data.imageUrl is string && (
+          data.imageUrl.size() == 0 ||
+          (data.imageUrl.size() <= 500 && data.imageUrl.matches('^https://.*')) ||
+          (data.imageUrl.size() <= 160000 && data.imageUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        ) &&
+        data.videoUrl is string && (
+          data.videoUrl.size() == 0 ||
+          (data.videoUrl.size() <= 800 && data.videoUrl.matches('^https://.*')) ||
+          (data.videoUrl.size() <= 640000 && data.videoUrl.matches('^data:video/(mp4|webm|quicktime);base64,[A-Za-z0-9+/=]+$'))
+        ) &&
+        data.updatedBy is string && data.updatedBy.size() >= 6 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Admin registry (owner manages editors; editors may read own entry only)
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (isOwner(adminUid) || isOwnerEmail());
@@ -365,7 +405,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'title', 'excerpt', 'body', 'category', 'authorName',
-          'imageKey', 'imageUrl', 'status', 'featured', 'readMinutes',
+          'imageKey', 'imageUrl', 'videoUrl', 'mediaType', 'status', 'featured', 'readMinutes',
           'publishedDateLabel', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(articleId);
@@ -590,6 +630,27 @@ service cloud.firestore {
           'notes', 'topDrivers', 'topConstructors', 'archivedBy', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(archiveId);
+    }
+
+    // Standalone opening welcome page configuration: public get on 'welcome'; admin/editor write
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'welcome';
+      allow list: if false;
+      allow create: if isAdmin() && configId == 'welcome' && isValidWelcomeConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && configId == 'welcome' && isValidWelcomeConfig(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'heading', 'subheading', 'description', 'nextLabel',
+          'mediaType', 'imageKey', 'imageUrl', 'videoUrl',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && configId == 'welcome';
     }
   }
 }

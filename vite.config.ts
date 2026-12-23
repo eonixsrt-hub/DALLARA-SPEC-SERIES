@@ -58,6 +58,7 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['**/IMG_3689_1c8e4b30.png'],
           navigateFallbackDenylist: [
             /^\/robots\.txt$/i,
             /^\/llms\.txt$/i,

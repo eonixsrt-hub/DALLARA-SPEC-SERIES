@@ -113,7 +113,7 @@ export function DriverOfTheDayBox({
             <Award className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <p className="font-display italic font-bold text-[11px] tracking-[0.12em] uppercase text-[#FF6B00] leading-none">
+            <p className="font-mono-num text-[11px] font-semibold tracking-[0.1em] uppercase text-[#FF6B00] leading-none">
               Driver of the Day · Round {roundNumber}
             </p>
             <p className="text-sm font-semibold text-[#F5F7FA] truncate mt-1">
@@ -148,19 +148,19 @@ export function DriverOfTheDayBox({
                 type="button"
                 disabled={submitting || !canVote || !selectedDriverId}
                 onClick={handleSubmit}
-                className="px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] disabled:opacity-55 text-white font-display italic font-bold text-xs tracking-[0.08em] uppercase rounded-sm whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                className="px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] disabled:opacity-55 text-white text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1.5 transition-colors"
               >
                 {myVote?.driverId === selectedDriverId && (
                   <Check className="w-3.5 h-3.5" />
                 )}
-                {submitting ? 'Saving…' : myVote ? 'Update Vote' : 'Vote'}
+                {submitting ? 'Saving…' : myVote ? 'Update vote' : 'Vote'}
               </button>
             </>
           ) : (
             <button
               type="button"
               onClick={onSignIn}
-              className="px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-white font-display italic font-bold text-xs tracking-[0.08em] uppercase rounded-sm whitespace-nowrap cursor-pointer transition-colors"
+              className="px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-white text-xs font-semibold rounded-sm whitespace-nowrap cursor-pointer transition-colors"
             >
               Sign in to vote
             </button>

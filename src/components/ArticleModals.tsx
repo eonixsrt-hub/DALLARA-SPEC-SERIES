@@ -1,12 +1,19 @@
-import { Image as ImageIcon, Trash2, Upload, X } from 'lucide-react';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { Film, Image as ImageIcon, Play, Trash2, Upload, X } from 'lucide-react';
 import { ChangeEvent, DragEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { storage } from '../lib/firebase';
 import { ImageKey, NewsArticle, NewsCategory } from '../types/league';
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const SAFE_DATA_VIDEO_RE = /^data:video\/(?:mp4|webm|quicktime);base64,[A-Za-z0-9+/=]+$/;
 const IMAGE_EXTENSION_RE = /\.(jpe?g|png|webp|heic|heif|gif)$/i;
+const VIDEO_EXTENSION_RE = /\.(mp4|webm|mov|m4v)$/i;
 const MAX_UPLOADED_TARGET_CHARS = 140000;
 const MAX_RULE_DATA_URL_CHARS = 160000;
-const MAX_INPUT_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_RULE_VIDEO_DATA_URL_CHARS = 640000;
+const MAX_INLINE_VIDEO_BYTES = 450 * 1024;
+const MAX_INPUT_PHOTO_BYTES = 20 * 1024 * 1024;
+const MAX_INPUT_VIDEO_BYTES = 25 * 1024 * 1024;
 const DEFAULT_IMAGE_KEY: ImageKey = 'paddock_launch';
 
 export function isSafeArticleImageUrl(url: string): boolean {
@@ -14,6 +21,16 @@ export function isSafeArticleImageUrl(url: string): boolean {
   if (!trimmed) return false;
   if (trimmed.length <= 500 && trimmed.startsWith('https://')) return true;
   if (trimmed.length <= MAX_RULE_DATA_URL_CHARS && SAFE_DATA_IMAGE_RE.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
+export function isSafeArticleVideoUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.length <= 800 && trimmed.startsWith('https://')) return true;
+  if (trimmed.length <= MAX_RULE_VIDEO_DATA_URL_CHARS && SAFE_DATA_VIDEO_RE.test(trimmed)) {
     return true;
   }
   return false;
@@ -29,8 +46,47 @@ export function resolveArticleImage(
   return null;
 }
 
+export function resolveArticleVideo(
+  article: Pick<NewsArticle, 'videoUrl'>
+): string | null {
+  const custom = article.videoUrl?.trim();
+  if (custom && isSafeArticleVideoUrl(custom)) {
+    return custom;
+  }
+  return null;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Could not read the selected file.'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Could not read the selected file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function normalizeVideoMime(file: File): 'video/mp4' | 'video/webm' | 'video/quicktime' | null {
+  const lowerType = file.type.toLowerCase();
+  if (lowerType === 'video/mp4' || lowerType === 'video/x-m4v') return 'video/mp4';
+  if (lowerType === 'video/webm') return 'video/webm';
+  if (lowerType === 'video/quicktime') return 'video/quicktime';
+  if (!lowerType || lowerType === 'application/octet-stream') {
+    const name = file.name.toLowerCase();
+    if (name.endsWith('.mp4') || name.endsWith('.m4v')) return 'video/mp4';
+    if (name.endsWith('.webm')) return 'video/webm';
+    if (name.endsWith('.mov')) return 'video/quicktime';
+  }
+  return null;
+}
+
 async function compressArticlePhoto(file: File): Promise<string> {
-  if (file.size > MAX_INPUT_FILE_BYTES) {
+  if (file.size > MAX_INPUT_PHOTO_BYTES) {
     throw new Error('This photo is larger than 20 MB. Please choose a smaller image.');
   }
   const hasImageMime = file.type.startsWith('image/');
@@ -91,6 +147,91 @@ async function compressArticlePhoto(file: File): Promise<string> {
   }
 }
 
+async function extractVideoPoster(file: File): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const poster = await new Promise<string>((resolve) => {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.muted = true;
+      video.playsInline = true;
+
+      let settled = false;
+      const finish = (value: string) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        video.removeAttribute('src');
+        video.load();
+        resolve(value);
+      };
+
+      const timer = window.setTimeout(() => finish(''), 4000);
+
+      video.onerror = () => finish('');
+
+      video.onloadedmetadata = () => {
+        const targetTime =
+          Number.isFinite(video.duration) && video.duration > 0.6
+            ? 0.4
+            : 0;
+        try {
+          video.currentTime = targetTime;
+        } catch {
+          finish('');
+        }
+      };
+
+      video.onseeked = () => {
+        try {
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
+          if (!vw || !vh) {
+            finish('');
+            return;
+          }
+          const maxEdge = Math.max(vw, vh);
+          const scale = Math.min(1, 900 / maxEdge);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(vw * scale));
+          canvas.height = Math.max(1, Math.round(vh * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            finish('');
+            return;
+          }
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          for (const q of [0.74, 0.58, 0.44]) {
+            const dataUrl = canvas.toDataURL('image/jpeg', q);
+            if (
+              dataUrl.length <= MAX_UPLOADED_TARGET_CHARS &&
+              SAFE_DATA_IMAGE_RE.test(dataUrl)
+            ) {
+              finish(dataUrl);
+              return;
+            }
+          }
+          finish('');
+        } catch {
+          finish('');
+        }
+      };
+
+      video.src = objectUrl;
+    });
+    return poster;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function ArticleImagePlaceholder({
   compact = false,
   className = '',
@@ -110,7 +251,7 @@ export function ArticleImagePlaceholder({
         className={`${compact ? 'w-12 h-12' : 'w-20 h-20'} object-contain opacity-65 select-none`}
       />
       {!compact && (
-        <span className="font-display italic font-bold text-[10px] tracking-[0.16em] uppercase text-[#9AA3B2] mt-2">
+        <span className="font-display font-bold text-[10px] tracking-[0.16em] uppercase text-[#9AA3B2] mt-2">
           Dallara Spec Series
         </span>
       )}
@@ -132,10 +273,12 @@ export function ArticleReaderModal({
   onDelete,
 }: ArticleReaderModalProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
 
   useEffect(() => {
     setImgFailed(false);
-  }, [article?.id, article?.imageUrl]);
+    setVideoFailed(false);
+  }, [article?.id, article?.imageUrl, article?.videoUrl]);
 
   useEffect(() => {
     if (!article) return;
@@ -150,6 +293,8 @@ export function ArticleReaderModal({
   const paragraphs = article.body.split('\n').filter((p) => p.trim().length > 0);
   const canDelete = isAdmin && article.authorId !== 'system' && Boolean(onDelete);
   const resolvedHero = resolveArticleImage(article);
+  const resolvedVideo = resolveArticleVideo(article);
+  const showVideo = Boolean(resolvedVideo && !videoFailed);
   const showHeroImage = Boolean(resolvedHero && !imgFailed);
 
   return (
@@ -169,6 +314,15 @@ export function ArticleReaderModal({
             <span className="text-[#FF6B00] font-semibold">
               {article.category}
             </span>
+            {showVideo && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-[#F5F7FA] font-medium">
+                  <Film className="w-3.5 h-3.5 text-[#FF6B00]" />
+                  Video
+                </span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span className="font-mono-num">{article.publishedDateLabel}</span>
             <span aria-hidden="true">·</span>
@@ -186,8 +340,18 @@ export function ArticleReaderModal({
           </button>
         </div>
 
-        <div className="w-full aspect-[16/8] bg-[#0A0B0E] overflow-hidden border-b border-white/10">
-          {showHeroImage ? (
+        <div className="w-full aspect-[16/9] bg-[#0A0B0E] overflow-hidden border-b border-white/10">
+          {showVideo ? (
+            <video
+              src={resolvedVideo!}
+              poster={showHeroImage ? resolvedHero! : undefined}
+              controls
+              playsInline
+              preload="metadata"
+              onError={() => setVideoFailed(true)}
+              className="w-full h-full object-contain bg-black"
+            />
+          ) : showHeroImage ? (
             <img
               src={resolvedHero!}
               alt={article.title}
@@ -246,6 +410,8 @@ interface ArticleComposerModalProps {
     authorName: string;
     imageKey: ImageKey;
     imageUrl?: string;
+    videoUrl?: string;
+    mediaType?: 'image' | 'video';
     status: 'published' | 'draft';
     featured: boolean;
     readMinutes: number;
@@ -259,27 +425,46 @@ export function ArticleComposerModal({
   onClose,
   onPublish,
 }: ArticleComposerModalProps) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [mediaMode, setMediaMode] = useState<'image' | 'video'>('image');
   const [title, setTitle] = useState('');
   const [excerpt, setExcerpt] = useState('');
   const [body, setBody] = useState('');
   const [category, setCategory] = useState<NewsCategory>('Team News');
+
   const [uploadedPhotoDataUrl, setUploadedPhotoDataUrl] = useState('');
   const [uploadedPhotoName, setUploadedPhotoName] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+
+  const [selectedVideoFile, setSelectedVideoFile] = useState<File | null>(null);
+  const [selectedVideoPreviewUrl, setSelectedVideoPreviewUrl] = useState('');
+  const [videoPosterDataUrl, setVideoPosterDataUrl] = useState('');
+  const [preparingVideo, setPreparingVideo] = useState(false);
+
+  const [isDraggingMedia, setIsDraggingMedia] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [previewFailed, setPreviewFailed] = useState(false);
   const [authorName, setAuthorName] = useState(defaultAuthor);
   const [featured, setFeatured] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingLabel, setSavingLabel] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    return () => {
+      if (selectedVideoPreviewUrl) {
+        URL.revokeObjectURL(selectedVideoPreviewUrl);
+      }
+    };
+  }, [selectedVideoPreviewUrl]);
 
   useEffect(() => {
     if (open) {
       setAuthorName(defaultAuthor || 'Race Direction');
       setPreviewFailed(false);
-      setIsDraggingPhoto(false);
+      setIsDraggingMedia(false);
       setUploadError('');
       setError('');
     }
@@ -296,9 +481,13 @@ export function ArticleComposerModal({
 
   if (!open) return null;
 
-  const finalImageUrl = uploadedPhotoDataUrl;
-  const previewSrc =
-    uploadedPhotoDataUrl && !previewFailed ? uploadedPhotoDataUrl : null;
+  const isBusyMedia = uploadingPhoto || preparingVideo;
+  const activePreviewImg =
+    mediaMode === 'video'
+      ? videoPosterDataUrl
+      : uploadedPhotoDataUrl && !previewFailed
+        ? uploadedPhotoDataUrl
+        : '';
 
   const processSelectedPhoto = async (file: File) => {
     setUploadError('');
@@ -309,6 +498,7 @@ export function ArticleComposerModal({
       setUploadedPhotoDataUrl(dataUrl);
       setUploadedPhotoName(file.name);
       setPreviewFailed(false);
+      setMediaMode('image');
     } catch (err) {
       setUploadError(
         err instanceof Error
@@ -320,6 +510,38 @@ export function ArticleComposerModal({
     }
   };
 
+  const processSelectedVideo = async (file: File) => {
+    setUploadError('');
+    setError('');
+    if (file.size > MAX_INPUT_VIDEO_BYTES) {
+      setUploadError('This video is larger than 25 MB. Please trim it or choose a smaller clip.');
+      return;
+    }
+    const normalizedMime = normalizeVideoMime(file);
+    const hasVideoExt = VIDEO_EXTENSION_RE.test(file.name);
+    if (!normalizedMime && !hasVideoExt) {
+      setUploadError('Please choose an MP4, WebM, or MOV video file.');
+      return;
+    }
+
+    setPreparingVideo(true);
+    try {
+      const poster = await extractVideoPoster(file);
+      if (selectedVideoPreviewUrl) {
+        URL.revokeObjectURL(selectedVideoPreviewUrl);
+      }
+      const nextUrl = URL.createObjectURL(file);
+      setSelectedVideoFile(file);
+      setSelectedVideoPreviewUrl(nextUrl);
+      setVideoPosterDataUrl(poster);
+      setMediaMode('video');
+    } catch {
+      setUploadError('Could not prepare that video. Try an MP4, WebM, or MOV file.');
+    } finally {
+      setPreparingVideo(false);
+    }
+  };
+
   const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -327,13 +549,24 @@ export function ArticleComposerModal({
     e.target.value = '';
   };
 
-  const handlePhotoDrop = async (e: DragEvent<HTMLDivElement>) => {
+  const handleVideoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processSelectedVideo(file);
+    e.target.value = '';
+  };
+
+  const handleMediaDrop = async (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    setIsDraggingPhoto(false);
-    if (uploadingPhoto) return;
+    setIsDraggingMedia(false);
+    if (isBusyMedia) return;
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
-    await processSelectedPhoto(file);
+    if (file.type.startsWith('video/') || VIDEO_EXTENSION_RE.test(file.name)) {
+      await processSelectedVideo(file);
+    } else {
+      await processSelectedPhoto(file);
+    }
   };
 
   const handleRemovePhoto = () => {
@@ -341,17 +574,47 @@ export function ArticleComposerModal({
     setUploadedPhotoName('');
     setUploadError('');
     setPreviewFailed(false);
-    setIsDraggingPhoto(false);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+    if (photoInputRef.current) photoInputRef.current.value = '';
+  };
+
+  const handleRemoveVideo = () => {
+    if (selectedVideoPreviewUrl) {
+      URL.revokeObjectURL(selectedVideoPreviewUrl);
     }
+    setSelectedVideoFile(null);
+    setSelectedVideoPreviewUrl('');
+    setVideoPosterDataUrl('');
+    setUploadError('');
+    if (videoInputRef.current) videoInputRef.current.value = '';
+  };
+
+  const resetForm = () => {
+    setTitle('');
+    setExcerpt('');
+    setBody('');
+    setCategory('Team News');
+    setMediaMode('image');
+    setUploadedPhotoDataUrl('');
+    setUploadedPhotoName('');
+    if (selectedVideoPreviewUrl) {
+      URL.revokeObjectURL(selectedVideoPreviewUrl);
+    }
+    setSelectedVideoFile(null);
+    setSelectedVideoPreviewUrl('');
+    setVideoPosterDataUrl('');
+    setIsDraggingMedia(false);
+    setUploadError('');
+    setPreviewFailed(false);
+    setFeatured(false);
+    if (photoInputRef.current) photoInputRef.current.value = '';
+    if (videoInputRef.current) videoInputRef.current.value = '';
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    if (uploadingPhoto) {
-      setError('Please wait for your photo to finish preparing.');
+    if (isBusyMedia) {
+      setError('Please wait for your media to finish preparing.');
       return;
     }
     if (title.trim().length < 4) {
@@ -364,10 +627,6 @@ export function ArticleComposerModal({
     }
     if (body.trim().length < 20) {
       setError('Article body must be at least 20 characters.');
-      return;
-    }
-    if (finalImageUrl && !isSafeArticleImageUrl(finalImageUrl)) {
-      setError('Please upload a valid JPEG, PNG, or WebP photo.');
       return;
     }
     const cleanAuthor = authorName.trim() || 'Race Direction';
@@ -388,7 +647,55 @@ export function ArticleComposerModal({
     const id = `${slugBase || 'article'}-${Date.now().toString(36).slice(-5)}`;
 
     setSaving(true);
+    setSavingLabel('Publishing…');
     try {
+      let finalImageUrl = uploadedPhotoDataUrl;
+      let finalVideoUrl = '';
+      let finalMediaType: 'image' | 'video' = 'image';
+
+      if (mediaMode === 'video' && selectedVideoFile) {
+        finalMediaType = 'video';
+        if (videoPosterDataUrl && isSafeArticleImageUrl(videoPosterDataUrl)) {
+          finalImageUrl = videoPosterDataUrl;
+        }
+        const normalizedMime = normalizeVideoMime(selectedVideoFile) || 'video/mp4';
+
+        if (selectedVideoFile.size <= MAX_INLINE_VIDEO_BYTES) {
+          setSavingLabel('Saving video clip…');
+          const rawDataUrl = await readFileAsDataUrl(selectedVideoFile);
+          const normalizedDataUrl = rawDataUrl.replace(
+            /^data:[^;]+;base64,/,
+            `data:${normalizedMime};base64,`
+          );
+          if (!isSafeArticleVideoUrl(normalizedDataUrl)) {
+            throw new Error('This video clip is slightly too large for inline saving. Please trim it slightly and try again.');
+          }
+          finalVideoUrl = normalizedDataUrl;
+        } else {
+          setSavingLabel('Uploading video…');
+          const safeExt =
+            normalizedMime === 'video/webm'
+              ? 'webm'
+              : normalizedMime === 'video/quicktime'
+                ? 'mov'
+                : 'mp4';
+          const videoRef = ref(storage, `newsVideos/${id}.${safeExt}`);
+          try {
+            await uploadBytes(videoRef, selectedVideoFile, {
+              contentType: normalizedMime,
+            });
+            finalVideoUrl = await getDownloadURL(videoRef);
+          } catch {
+            throw new Error(
+              'Clips over 450 KB need Firebase Storage enabled in your project console. Try a shorter clip under 450 KB or ask the owner to enable Storage.'
+            );
+          }
+        }
+      } else if (finalImageUrl && !isSafeArticleImageUrl(finalImageUrl)) {
+        throw new Error('Please upload a valid JPEG, PNG, or WebP photo.');
+      }
+
+      setSavingLabel('Publishing…');
       await onPublish({
         id,
         title: title.trim(),
@@ -398,6 +705,8 @@ export function ArticleComposerModal({
         authorName: cleanAuthor,
         imageKey: DEFAULT_IMAGE_KEY,
         ...(finalImageUrl ? { imageUrl: finalImageUrl } : {}),
+        ...(finalVideoUrl ? { videoUrl: finalVideoUrl } : {}),
+        mediaType: finalMediaType,
         status: 'published',
         featured,
         readMinutes: Math.max(
@@ -406,24 +715,17 @@ export function ArticleComposerModal({
         ),
         publishedDateLabel: `${dd}/${mm}/${yy}`,
       });
-      setTitle('');
-      setExcerpt('');
-      setBody('');
-      setCategory('Team News');
-      setUploadedPhotoDataUrl('');
-      setUploadedPhotoName('');
-      setIsDraggingPhoto(false);
-      setUploadError('');
-      setPreviewFailed(false);
-      setFeatured(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      resetForm();
       onClose();
-    } catch {
-      setError('Unable to publish article. Check your editor permissions and try again.');
+    } catch (err) {
+      setError(
+        err instanceof Error && !err.message.startsWith('{')
+          ? err.message
+          : 'Unable to publish article. Check your editor permissions and try again.'
+      );
     } finally {
       setSaving(false);
+      setSavingLabel('');
     }
   };
 
@@ -442,11 +744,11 @@ export function ArticleComposerModal({
       >
         <div className="flex items-start justify-between border-b border-white/10 pb-3.5 gap-3">
           <div>
-            <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#FF6B00]">
-              Editors Only · Public Template
+            <p className="font-mono-num text-[11px] font-semibold tracking-[0.12em] uppercase text-[#FF6B00]">
+              Editors Only
             </p>
-            <h2 className="font-display-italic text-3xl uppercase text-[#F5F7FA] mt-0.5 leading-none">
-              Create News Panel
+            <h2 className="font-display font-bold text-3xl text-[#F5F7FA] mt-0.5 leading-none">
+              Publish News Story
             </h2>
           </div>
           <button
@@ -459,44 +761,106 @@ export function ArticleComposerModal({
           </button>
         </div>
 
-        {/* Cover Photo Upload */}
+        {/* Cover Photo or Video Upload */}
         <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <ImageIcon className="w-4 h-4 text-[#FF6B00]" />
-            <span className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#D1D7E0]">
-              1. Cover Photo
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              {mediaMode === 'video' ? (
+                <Film className="w-4 h-4 text-[#FF6B00]" />
+              ) : (
+                <ImageIcon className="w-4 h-4 text-[#FF6B00]" />
+              )}
+              <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[#D1D7E0]">
+                1. Cover Photo or Video
+              </span>
+            </div>
+
+            <div className="inline-flex items-center bg-[#0A0B0E] border border-white/12 rounded-sm p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMediaMode('image');
+                  setUploadError('');
+                }}
+                className={`px-3 py-1 text-xs font-semibold rounded-[2px] inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  mediaMode === 'image'
+                    ? 'bg-[#FF6B00] text-white'
+                    : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
+                }`}
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                Photo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMediaMode('video');
+                  setUploadError('');
+                }}
+                className={`px-3 py-1 text-xs font-semibold rounded-[2px] inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  mediaMode === 'video'
+                    ? 'bg-[#FF6B00] text-white'
+                    : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
+                }`}
+              >
+                <Film className="w-3.5 h-3.5" />
+                Video
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
             <div
               role="button"
               tabIndex={0}
-              aria-label={uploadedPhotoDataUrl ? 'Change cover photo' : 'Upload cover photo from phone or device'}
+              aria-label={
+                mediaMode === 'video'
+                  ? 'Upload video from phone or device'
+                  : 'Upload cover photo from phone or device'
+              }
               onClick={() => {
-                if (!uploadingPhoto) fileInputRef.current?.click();
+                if (isBusyMedia) return;
+                if (mediaMode === 'video') {
+                  videoInputRef.current?.click();
+                } else {
+                  photoInputRef.current?.click();
+                }
               }}
               onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && !uploadingPhoto) {
+                if ((e.key === 'Enter' || e.key === ' ') && !isBusyMedia) {
                   e.preventDefault();
-                  fileInputRef.current?.click();
+                  if (mediaMode === 'video') {
+                    videoInputRef.current?.click();
+                  } else {
+                    photoInputRef.current?.click();
+                  }
                 }
               }}
               onDragOver={(e) => {
                 e.preventDefault();
-                if (!isDraggingPhoto) setIsDraggingPhoto(true);
+                if (!isDraggingMedia) setIsDraggingMedia(true);
               }}
-              onDragLeave={() => setIsDraggingPhoto(false)}
-              onDrop={handlePhotoDrop}
-              className={`sm:col-span-5 aspect-[16/10] bg-[#0A0B0E] border rounded-sm overflow-hidden cursor-pointer transition-colors ${
-                isDraggingPhoto
+              onDragLeave={() => setIsDraggingMedia(false)}
+              onDrop={handleMediaDrop}
+              className={`sm:col-span-5 aspect-[16/10] bg-[#0A0B0E] border rounded-sm overflow-hidden cursor-pointer transition-colors relative ${
+                isDraggingMedia
                   ? 'border-[#FF6B00]'
                   : 'border-white/12 hover:border-[#FF6B00]/60'
               }`}
             >
-              {previewSrc ? (
+              {mediaMode === 'video' && selectedVideoPreviewUrl ? (
+                <video
+                  src={selectedVideoPreviewUrl}
+                  poster={videoPosterDataUrl || undefined}
+                  controls
+                  playsInline
+                  muted
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full h-full object-contain bg-black"
+                />
+              ) : activePreviewImg ? (
                 <img
-                  src={previewSrc}
+                  src={activePreviewImg}
                   alt="Cover preview"
                   onError={() => setPreviewFailed(true)}
                   className="w-full h-full object-cover"
@@ -508,49 +872,101 @@ export function ArticleComposerModal({
 
             <div className="sm:col-span-7 space-y-3">
               <input
-                ref={fileInputRef}
+                ref={photoInputRef}
                 id="article-photo-upload"
                 type="file"
                 accept="image/*"
                 onChange={handlePhotoUpload}
                 className="sr-only"
               />
+              <input
+                ref={videoInputRef}
+                id="article-video-upload"
+                type="file"
+                accept="video/*"
+                onChange={handleVideoUpload}
+                className="sr-only"
+              />
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  disabled={uploadingPhoto}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FF6B00] hover:bg-[#E05E00] disabled:opacity-60 text-white font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm transition-colors cursor-pointer"
-                >
-                  <Upload className="w-4 h-4" />
-                  {uploadingPhoto
-                    ? 'Preparing Photo…'
-                    : uploadedPhotoDataUrl
-                      ? 'Change Photo'
-                      : 'Upload Photo from Phone'}
-                </button>
+              {mediaMode === 'image' ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={isBusyMedia}
+                      onClick={() => photoInputRef.current?.click()}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FF6B00] hover:bg-[#E05E00] disabled:opacity-60 text-white text-xs font-semibold rounded-sm transition-colors cursor-pointer"
+                    >
+                      <Upload className="w-4 h-4" />
+                      {uploadingPhoto
+                        ? 'Preparing photo…'
+                        : uploadedPhotoDataUrl
+                          ? 'Change photo'
+                          : 'Upload photo from phone'}
+                    </button>
 
-                {uploadedPhotoDataUrl && (
-                  <button
-                    type="button"
-                    onClick={handleRemovePhoto}
-                    className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-[#0B0D11] border border-white/15 hover:border-[#FF6B00]/60 text-xs font-semibold text-[#D1D7E0] rounded-sm transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Remove Photo
-                  </button>
-                )}
-              </div>
+                    {uploadedPhotoDataUrl && (
+                      <button
+                        type="button"
+                        onClick={handleRemovePhoto}
+                        className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-[#0B0D11] border border-white/15 hover:border-[#FF6B00]/60 text-xs font-semibold text-[#D1D7E0] rounded-sm transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Remove
+                      </button>
+                    )}
+                  </div>
 
-              <p className="text-[11px] text-[#9AA3B2] leading-relaxed">
-                Tap to pick a photo from your phone gallery, camera, or files (JPEG, PNG, or WebP). Images are resized automatically so articles load quickly.
-              </p>
+                  <p className="text-[11px] text-[#9AA3B2] leading-relaxed">
+                    Pick a photo from your phone gallery, camera, or files (JPEG, PNG, or WebP). Images are resized automatically so stories load quickly.
+                  </p>
 
-              {uploadedPhotoDataUrl && uploadedPhotoName && (
-                <p className="text-[11px] text-[#D1D7E0] truncate">
-                  Selected: <span className="font-medium">{uploadedPhotoName}</span>
-                </p>
+                  {uploadedPhotoDataUrl && uploadedPhotoName && (
+                    <p className="text-[11px] text-[#D1D7E0] truncate">
+                      Selected: <span className="font-medium">{uploadedPhotoName}</span>
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={isBusyMedia}
+                      onClick={() => videoInputRef.current?.click()}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FF6B00] hover:bg-[#E05E00] disabled:opacity-60 text-white text-xs font-semibold rounded-sm transition-colors cursor-pointer"
+                    >
+                      <Upload className="w-4 h-4" />
+                      {preparingVideo
+                        ? 'Preparing video…'
+                        : selectedVideoFile
+                          ? 'Change video'
+                          : 'Upload video from phone'}
+                    </button>
+
+                    {selectedVideoFile && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveVideo}
+                        className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-[#0B0D11] border border-white/15 hover:border-[#FF6B00]/60 text-xs font-semibold text-[#D1D7E0] rounded-sm transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Remove
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="text-[11px] text-[#9AA3B2] leading-relaxed">
+                    Choose an MP4, WebM, or MOV clip from your phone or computer (max 25 MB). A cover thumbnail is captured automatically for the swipe carousel.
+                  </p>
+
+                  {selectedVideoFile && (
+                    <p className="text-[11px] text-[#D1D7E0] truncate">
+                      Selected: <span className="font-medium">{selectedVideoFile.name}</span>{' '}
+                      <span className="text-[#9AA3B2]">({formatFileSize(selectedVideoFile.size)})</span>
+                    </p>
+                  )}
+                </>
               )}
 
               {uploadError && (
@@ -562,10 +978,10 @@ export function ArticleComposerModal({
           </div>
         </div>
 
-        {/* Panel Copy */}
+        {/* Story Copy */}
         <div className="space-y-4 pt-2 border-t border-white/10">
-          <p className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#D1D7E0]">
-            2. News Panel and Description
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#D1D7E0]">
+            2. Story Details
           </p>
 
           <div>
@@ -674,26 +1090,36 @@ export function ArticleComposerModal({
 
         {/* Live Card Preview */}
         <div className="space-y-2.5 pt-2 border-t border-white/10">
-          <p className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#9AA3B2]">
-            Public Card Preview
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#9AA3B2]">
+            Carousel Card Preview
           </p>
           <div className="border border-white/12 bg-[#0A0B0E] rounded-sm overflow-hidden flex flex-col sm:flex-row">
-            <div className="sm:w-44 aspect-[16/10] sm:aspect-auto bg-[#12141A] shrink-0 overflow-hidden">
-              {previewSrc ? (
+            <div className="relative sm:w-44 aspect-[16/10] sm:aspect-auto bg-[#12141A] shrink-0 overflow-hidden">
+              {activePreviewImg ? (
                 <img
-                  src={previewSrc}
+                  src={activePreviewImg}
                   alt="Preview thumbnail"
                   className="w-full h-full object-cover"
                 />
               ) : (
                 <ArticleImagePlaceholder compact />
               )}
+              {mediaMode === 'video' && selectedVideoFile && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 flex items-center justify-center bg-black/35"
+                >
+                  <span className="w-9 h-9 rounded-full bg-[#FF6B00] text-white flex items-center justify-center shadow-lg">
+                    <Play className="w-4 h-4 fill-current ml-0.5" />
+                  </span>
+                </span>
+              )}
             </div>
             <div className="p-4 min-w-0 flex-1 space-y-1.5">
-              <p className="text-[11px] font-display italic font-bold tracking-[0.08em] uppercase text-[#FF6B00]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#FF6B00]">
                 {category} · {authorName.trim() || 'Race Direction'}
               </p>
-              <p className="font-display-italic text-xl uppercase text-[#F5F7FA] leading-snug truncate">
+              <p className="font-display font-bold text-xl text-[#F5F7FA] leading-snug truncate">
                 {title.trim() || 'Your headline appears here'}
               </p>
               <p className="text-xs text-[#9AA3B2] line-clamp-2">
@@ -719,10 +1145,10 @@ export function ArticleComposerModal({
           </button>
           <button
             type="submit"
-            disabled={saving || uploadingPhoto}
-            className="px-6 py-2.5 bg-[#FF6B00] text-white font-display italic font-bold text-sm tracking-[0.06em] uppercase rounded-sm hover:bg-[#E05E00] disabled:opacity-60 cursor-pointer"
+            disabled={saving || isBusyMedia}
+            className="px-6 py-2.5 bg-[#FF6B00] text-white text-sm font-semibold rounded-sm hover:bg-[#E05E00] disabled:opacity-60 cursor-pointer"
           >
-            {saving ? 'Publishing…' : 'Publish Publicly'}
+            {saving ? savingLabel || 'Publishing…' : 'Publish story'}
           </button>
         </div>
       </form>

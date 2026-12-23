@@ -4,6 +4,7 @@ import { CALENDAR, DRIVERS, TEAMS } from '../data/leagueData';
 import { RoundRef } from '../lib/scoring';
 import {
   ConstructorStanding,
+  DotdVote,
   Driver,
   DriverStanding,
   RaceResult,
@@ -13,9 +14,16 @@ import {
 } from '../types/league';
 import { HeadToHeadSection, SeasonArchiveSection } from './HeadToHeadArchiveSection';
 import { PageBanner } from './PageBanner';
+import { RewardsSection } from './RewardsSection';
 import { TeamLogo } from './TeamLogo';
 
-export type TeamsViewTab = 'constructors' | 'drivers' | 'standings' | 'h2h' | 'archive';
+export type TeamsViewTab =
+  | 'constructors'
+  | 'drivers'
+  | 'standings'
+  | 'rewards'
+  | 'h2h'
+  | 'archive';
 
 interface TeamsPageProps {
   teams?: Team[];
@@ -30,6 +38,7 @@ interface TeamsPageProps {
   onClearInitialTeam?: () => void;
   initialH2HDriverId?: string | null;
   results?: RaceResult[];
+  dotdVotes?: DotdVote[];
   rounds?: RoundRef[];
   archives?: SeasonArchive[];
   roundsCompleted?: number;
@@ -78,6 +87,7 @@ export function TeamsPage({
   onClearInitialTeam,
   initialH2HDriverId,
   results = [],
+  dotdVotes = [],
   rounds = CALENDAR,
   archives = [],
   roundsCompleted = 0,
@@ -124,6 +134,12 @@ export function TeamsPage({
           title: 'Standings',
           subtitle: 'Live Drivers’ and Constructors’ championship classifications.',
         }
+      : activeTab === 'rewards'
+      ? {
+          kicker: 'Season 1 Awards',
+          title: 'Rewards',
+          subtitle: 'Official Tractivvity Fastest Lap and Pitlab Driver of the Day winners from every round.',
+        }
       : activeTab === 'h2h'
       ? {
           kicker: 'Season 1 Rivalry Telemetry',
@@ -159,18 +175,19 @@ export function TeamsPage({
             <div className="flex flex-wrap items-center gap-1 p-1 bg-[#0A0B0E]/85 border border-white/12 rounded-sm">
               {(
                 [
-                  { id: 'constructors', label: 'TEAMS' },
-                  { id: 'drivers', label: 'DRIVERS' },
-                  { id: 'standings', label: 'STANDINGS' },
+                  { id: 'constructors', label: 'Teams' },
+                  { id: 'drivers', label: 'Drivers' },
+                  { id: 'standings', label: 'Standings' },
+                  { id: 'rewards', label: 'Rewards' },
                   { id: 'h2h', label: 'H2H' },
-                  { id: 'archive', label: 'ARCHIVE' },
+                  { id: 'archive', label: 'Archive' },
                 ] as { id: TeamsViewTab; label: string }[]
               ).map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => onChangeTab(item.id)}
-                  className={`px-3 py-2 font-display italic font-bold text-xs tracking-[0.06em] rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-2 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
                     activeTab === item.id
                       ? 'bg-[#FF6B00] text-white'
                       : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
@@ -696,6 +713,28 @@ export function TeamsPage({
               )}
             </div>
           </div>
+        )}
+
+        {/* REWARDS */}
+        {activeTab === 'rewards' && (
+          <RewardsSection
+            tier="d1"
+            rounds={CALENDAR}
+            drivers={drivers.map((d) => {
+              const t = teams.find((tm) => tm.id === d.teamId);
+              return {
+                id: d.id,
+                name: d.name,
+                number: d.number,
+                teamId: d.teamId,
+                teamName: t?.name || 'DSS1 Team',
+                primaryColor: t?.primaryColor || '#FF6B00',
+              };
+            })}
+            results={results}
+            dotdVotes={dotdVotes}
+            onOpenDriver={onOpenDriver}
+          />
         )}
 
         {/* HEAD-TO-HEAD */}
