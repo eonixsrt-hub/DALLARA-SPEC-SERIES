@@ -34,6 +34,7 @@ import { HomePage } from './components/HomePage';
 import { MembershipPage } from './components/MembershipPage';
 import { NewsPage } from './components/NewsPage';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PrivacyPolicyPage } from './components/PrivacyPolicyPage';
 import { PullToRefresh } from './components/PullToRefresh';
 import { RaceDetailModal } from './components/RaceDetailModal';
 import { RegulationsPage } from './components/RegulationsPage';
@@ -102,7 +103,69 @@ import {
   WelcomeConfig,
 } from './types/league';
 
+const WELCOME_CACHE_KEY = 'dss_welcome_config_v1';
+const VALID_IMAGE_KEYS = new Set<ImageKey>([
+  'hero_fuji',
+  'paddock_launch',
+  'suzuka_action',
+  'garage_detail',
+  'fantasy_pitwall',
+]);
+
+function isSafeMediaUrl(url: unknown, kind: 'image' | 'video'): boolean {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('https://')) return true;
+  return kind === 'image'
+    ? trimmed.startsWith('data:image/')
+    : trimmed.startsWith('data:video/');
+}
+
+function readCachedWelcome(): { config: WelcomeConfig; hasDoc: boolean } | null {
+  try {
+    const raw = window.localStorage.getItem(WELCOME_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { config?: Partial<WelcomeConfig>; hasDoc?: boolean };
+    if (!parsed || typeof parsed !== 'object' || !parsed.config) return null;
+    const cfg = parsed.config;
+    if (!isSafeMediaUrl(cfg.imageUrl ?? '', 'image') || !isSafeMediaUrl(cfg.videoUrl ?? '', 'video')) {
+      return null;
+    }
+    const imageKey =
+      cfg.imageKey && VALID_IMAGE_KEYS.has(cfg.imageKey)
+        ? cfg.imageKey
+        : DEFAULT_WELCOME_CONFIG.imageKey;
+    return {
+      config: {
+        ...DEFAULT_WELCOME_CONFIG,
+        ...cfg,
+        id: 'welcome',
+        imageKey,
+        mediaType: cfg.mediaType === 'video' ? 'video' : 'image',
+        imageUrl: typeof cfg.imageUrl === 'string' ? cfg.imageUrl : '',
+        videoUrl: typeof cfg.videoUrl === 'string' ? cfg.videoUrl : '',
+      },
+      hasDoc: Boolean(parsed.hasDoc),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedWelcome(config: WelcomeConfig, hasDoc: boolean): void {
+  try {
+    window.localStorage.setItem(
+      WELCOME_CACHE_KEY,
+      JSON.stringify({ config, hasDoc })
+    );
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
 function AppInner() {
+  const [cachedWelcome] = useState(() => readCachedWelcome());
   const [activePage, setActivePage] = useState<PageRoute>('home');
   const [tier, setTier] = useState<TierMode>('d1');
   const [user, setUser] = useState<User | null>(null);
@@ -119,12 +182,18 @@ function AppInner() {
   const [d2MySquad, setD2MySquad] = useState<FantasyTeam | null>(null);
   const [teamOverrides, setTeamOverrides] = useState<LeagueTeamOverride[]>([]);
   const [driverOverrides, setDriverOverrides] = useState<LeagueDriverOverride[]>([]);
+  const [rosterLoaded, setRosterLoaded] = useState(false);
   const [dotdVotes, setDotdVotes] = useState<DotdVote[]>([]);
   const [seasonArchives, setSeasonArchives] = useState<SeasonArchive[]>([]);
   const [welcomeConfig, setWelcomeConfig] = useState<WelcomeConfig>(
-    DEFAULT_WELCOME_CONFIG
+    () => cachedWelcome?.config ?? DEFAULT_WELCOME_CONFIG
   );
-  const [welcomeHasDoc, setWelcomeHasDoc] = useState(false);
+  const [welcomeHasDoc, setWelcomeHasDoc] = useState<boolean>(
+    () => cachedWelcome?.hasDoc ?? false
+  );
+  const [welcomeReady, setWelcomeReady] = useState<boolean>(
+    () => cachedWelcome !== null
+  );
   const [showWelcome, setShowWelcome] = useState(true);
   const [welcomeExiting, setWelcomeExiting] = useState(false);
   const [welcomeEditorOpen, setWelcomeEditorOpen] = useState(false);
@@ -412,14 +481,20 @@ function AppInner() {
       }
     };
 
+    const rosterPromise = Promise.allSettled([
+      loadTeamOverrides(),
+      loadDriverOverrides(),
+    ]).finally(() => {
+      setRosterLoaded(true);
+    });
+
     await Promise.allSettled([
       loadNews(),
       loadResults(),
       loadLeaderboard(),
       loadD2Results(),
       loadD2Leaderboard(),
-      loadTeamOverrides(),
-      loadDriverOverrides(),
+      rosterPromise,
       loadDotdVotes(),
       loadSeasonArchives(),
     ]);
@@ -433,19 +508,25 @@ function AppInner() {
       (snap) => {
         if (snap.exists()) {
           const data = snap.data() as Partial<WelcomeConfig>;
-          setWelcomeConfig({
+          const nextConfig: WelcomeConfig = {
             ...DEFAULT_WELCOME_CONFIG,
             ...data,
             id: 'welcome',
-          });
+          };
+          setWelcomeConfig(nextConfig);
           setWelcomeHasDoc(true);
+          setWelcomeReady(true);
+          writeCachedWelcome(nextConfig, true);
         } else {
           setWelcomeConfig(DEFAULT_WELCOME_CONFIG);
           setWelcomeHasDoc(false);
+          setWelcomeReady(true);
+          writeCachedWelcome(DEFAULT_WELCOME_CONFIG, false);
         }
       },
       (error) => {
         console.warn('Could not sync welcome config:', error);
+        setWelcomeReady(true);
       }
     );
     return unsubscribe;
@@ -1369,12 +1450,15 @@ function AppInner() {
           updatedAt: serverTimestamp(),
         });
       }
-      setWelcomeConfig({
+      const savedConfig: WelcomeConfig = {
         id: 'welcome',
         ...next,
         updatedBy: user.uid,
-      });
+      };
+      setWelcomeConfig(savedConfig);
       setWelcomeHasDoc(true);
+      setWelcomeReady(true);
+      writeCachedWelcome(savedConfig, true);
     } catch (error) {
       handleFirestoreError(
         error,
@@ -1394,6 +1478,8 @@ function AppInner() {
       }
       setWelcomeConfig(DEFAULT_WELCOME_CONFIG);
       setWelcomeHasDoc(false);
+      setWelcomeReady(true);
+      writeCachedWelcome(DEFAULT_WELCOME_CONFIG, false);
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
       throw error;
@@ -1622,6 +1708,7 @@ function AppInner() {
       <>
         <WelcomeSplashPage
           config={welcomeConfig}
+          loading={!welcomeReady}
           isAdmin={isAdmin}
           exiting={welcomeExiting}
           onNext={handleEnterSite}
@@ -1660,7 +1747,8 @@ function AppInner() {
             activePage !== 'sponsors' &&
             activePage !== 'membership' &&
             activePage !== 'settings' &&
-            activePage !== 'bugs'
+            activePage !== 'bugs' &&
+            activePage !== 'privacy'
           ) {
             setActivePage('home');
           }
@@ -1687,10 +1775,12 @@ function AppInner() {
         activePage !== 'sponsors' &&
         activePage !== 'membership' &&
         activePage !== 'settings' &&
-        activePage !== 'bugs' ? (
+        activePage !== 'bugs' &&
+        activePage !== 'privacy' ? (
           <D2Page
             d2Teams={d2Roster.teams}
             d2Drivers={d2Roster.drivers}
+            rosterLoaded={rosterLoaded}
             onOpenTeamEditor={() => handleOpenTeamEditor('d2')}
             user={user}
             isAdmin={isAdmin}
@@ -1725,7 +1815,8 @@ function AppInner() {
                 page !== 'sponsors' &&
                 page !== 'membership' &&
                 page !== 'settings' &&
-                page !== 'bugs'
+                page !== 'bugs' &&
+                page !== 'privacy'
               ) {
                 setTier('d1');
               }
@@ -1826,6 +1917,10 @@ function AppInner() {
                   setActivePage('bugs');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
+                onOpenPrivacy={() => {
+                  setActivePage('privacy');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
               />
             )}
 
@@ -1847,10 +1942,24 @@ function AppInner() {
               />
             )}
 
+            {activePage === 'privacy' && (
+              <PrivacyPolicyPage
+                onBack={() => {
+                  setActivePage('home');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onOpenSettings={() => {
+                  setActivePage('settings');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            )}
+
             {activePage === 'fantasy' && (
               <FantasyPage
                 teams={d1Roster.teams}
                 drivers={d1Roster.drivers}
+                rosterLoaded={rosterLoaded}
                 results={mergedResults}
                 rounds={CALENDAR}
                 user={user}
@@ -1883,7 +1992,8 @@ function AppInner() {
             page !== 'sponsors' &&
             page !== 'membership' &&
             page !== 'settings' &&
-            page !== 'bugs'
+            page !== 'bugs' &&
+            page !== 'privacy'
           ) {
             setTier('d1');
           }

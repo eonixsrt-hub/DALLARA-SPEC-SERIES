@@ -11,7 +11,8 @@ export type PageRoute =
   | 'rules'
   | 'fantasy'
   | 'settings'
-  | 'bugs';
+  | 'bugs'
+  | 'privacy';
 
 export type TierMode = 'd1' | 'd2';
 

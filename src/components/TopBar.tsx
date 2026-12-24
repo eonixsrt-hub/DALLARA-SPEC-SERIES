@@ -263,7 +263,8 @@ export function TopBar({
               item.id === 'sponsors' ||
               item.id === 'membership' ||
               item.id === 'settings' ||
-              item.id === 'bugs';
+              item.id === 'bugs' ||
+              item.id === 'privacy';
             const active =
               tier === 'd1'
                 ? activePage === item.id
@@ -476,6 +477,7 @@ export function TopBar({
               ...NAV_ITEMS,
               { id: 'settings' as PageRoute, labelKey: 'nav.settings' as TranslationKey },
               { id: 'bugs' as PageRoute, labelKey: 'nav.bugs' as TranslationKey },
+              { id: 'privacy' as PageRoute, labelKey: 'nav.privacy' as TranslationKey },
             ].map(
               (item) => {
                 const isShared =
@@ -484,7 +486,8 @@ export function TopBar({
                   item.id === 'sponsors' ||
                   item.id === 'membership' ||
                   item.id === 'settings' ||
-                  item.id === 'bugs';
+                  item.id === 'bugs' ||
+                  item.id === 'privacy';
                 const active =
                   tier === 'd1'
                     ? activePage === item.id

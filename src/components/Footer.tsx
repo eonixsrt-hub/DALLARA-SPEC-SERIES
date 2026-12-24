@@ -25,6 +25,7 @@ const FOOTER_LINKS: [PageRoute, TranslationKey][] = [
   ['fantasy', 'nav.fantasy'],
   ['settings', 'nav.settings'],
   ['bugs', 'nav.bugs'],
+  ['privacy', 'nav.privacy'],
 ];
 
 export function Footer({

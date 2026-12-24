@@ -6,6 +6,7 @@ import { RevealLine } from './MotionText';
 
 interface WelcomeSplashPageProps {
   config: WelcomeConfig;
+  loading?: boolean;
   isAdmin: boolean;
   exiting: boolean;
   onNext: () => void;
@@ -14,6 +15,7 @@ interface WelcomeSplashPageProps {
 
 export function WelcomeSplashPage({
   config,
+  loading = false,
   isAdmin,
   exiting,
   onNext,
@@ -22,13 +24,14 @@ export function WelcomeSplashPage({
   const [imgFailed, setImgFailed] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
 
+  const customImageUrl = config.imageUrl?.trim() || '';
   const rawImage =
-    config.imageUrl?.trim() ||
+    customImageUrl ||
     LEAGUE_IMAGES[config.imageKey] ||
     LEAGUE_IMAGES.hero_fuji;
   const imageSrc = imgFailed ? LEAGUE_IMAGES.hero_fuji : rawImage;
   const activeVideoUrl =
-    config.mediaType === 'video' && !videoFailed
+    !loading && config.mediaType === 'video' && !videoFailed
       ? config.videoUrl?.trim() || ''
       : '';
 
@@ -46,27 +49,30 @@ export function WelcomeSplashPage({
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      {/* Full-bleed editor-controlled photo or muted looping video */}
-      {activeVideoUrl ? (
-        <video
-          key={activeVideoUrl}
-          src={activeVideoUrl}
-          poster={imageSrc}
-          autoPlay
-          muted
-          loop
-          playsInline
-          onError={() => setVideoFailed(true)}
-          className="absolute inset-0 w-full h-full object-cover object-center"
-        />
-      ) : (
-        <img
-          src={imageSrc}
-          alt={config.heading || 'Dallara Spec Series'}
-          onError={() => setImgFailed(true)}
-          className="absolute inset-0 w-full h-full object-cover object-center"
-        />
-      )}
+      {/* Full-bleed editor-controlled photo or muted looping video (never flash default AI image while loading) */}
+      {!loading &&
+        (activeVideoUrl ? (
+          <video
+            key={activeVideoUrl}
+            src={activeVideoUrl}
+            poster={imageSrc}
+            autoPlay
+            muted
+            loop
+            playsInline
+            onError={() => setVideoFailed(true)}
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        ) : (
+          <img
+            src={imageSrc}
+            alt={config.heading || 'Dallara Spec Series'}
+            loading="eager"
+            decoding="sync"
+            onError={() => setImgFailed(true)}
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        ))}
 
       {/* Contrast scrim keeping white typography readable in both Dark and Light Mode */}
       <div className="absolute inset-0 dss-welcome-scrim flex items-center justify-center px-5 sm:px-8">

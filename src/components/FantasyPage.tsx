@@ -1,5 +1,6 @@
 import { User } from 'firebase/auth';
 import {
+  ArrowLeftRight,
   Check,
   ChevronDown,
   Crown,
@@ -28,6 +29,7 @@ import { TeamLogo } from './TeamLogo';
 interface FantasyPageProps {
   teams?: Team[];
   drivers?: Driver[];
+  rosterLoaded?: boolean;
   results?: RaceResult[];
   rounds?: RoundRef[];
   user: User | null;
@@ -64,6 +66,7 @@ function formatDelta(delta: number): string {
 export function FantasyPage({
   teams = TEAMS,
   drivers = DRIVERS,
+  rosterLoaded = true,
   results = [],
   rounds = CALENDAR,
   user,
@@ -111,6 +114,8 @@ export function FantasyPage({
   );
 
   const [saving, setSaving] = useState(false);
+  const [swapDriverId, setSwapDriverId] = useState<string | null>(null);
+  const squadPanelRef = useRef<HTMLDivElement | null>(null);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -118,24 +123,29 @@ export function FantasyPage({
 
   const hydratedKeyRef = useRef<string>('');
   const squadIdentityKey = mySquad
-    ? `${user?.uid || ''}|${mySquad.ownerId}|${mySquad.teamName}|${mySquad.managerName}|${mySquad.driverIds.join(',')}|${mySquad.constructorId}|${mySquad.captainDriverId}|${mySquad.publicLeaderboard ? '1' : '0'}|${mySquad.roundLineups?.length ?? 0}`
-    : `${user?.uid || ''}|none`;
+    ? `${rosterLoaded ? 'r' : 'w'}|${user?.uid || ''}|${mySquad.ownerId}|${mySquad.teamName}|${mySquad.managerName}|${mySquad.driverIds.join(',')}|${mySquad.constructorId}|${mySquad.captainDriverId}|${mySquad.publicLeaderboard ? '1' : '0'}|${mySquad.roundLineups?.length ?? 0}`
+    : `${rosterLoaded ? 'r' : 'w'}|${user?.uid || ''}|none`;
 
   useEffect(() => {
     if (hydratedKeyRef.current === squadIdentityKey) return;
     hydratedKeyRef.current = squadIdentityKey;
 
     if (mySquad) {
-      const validDrivers = mySquad.driverIds.filter((id) => Boolean(drivers.find((d) => d.id === id)));
-      const validConstructor = teams.some((t) => t.id === mySquad.constructorId)
-        ? mySquad.constructorId
-        : '';
+      const validDrivers = rosterLoaded
+        ? mySquad.driverIds.filter((id) => Boolean(drivers.find((d) => d.id === id)))
+        : [...mySquad.driverIds];
+      const validConstructor = rosterLoaded
+        ? teams.some((t) => t.id === mySquad.constructorId)
+          ? mySquad.constructorId
+          : ''
+        : mySquad.constructorId;
       const validCaptain = validDrivers.includes(mySquad.captainDriverId)
         ? mySquad.captainDriverId
         : validDrivers[0] || '';
       const removedAny =
-        validDrivers.length !== mySquad.driverIds.length ||
-        Boolean(mySquad.constructorId && !validConstructor);
+        rosterLoaded &&
+        (validDrivers.length !== mySquad.driverIds.length ||
+          Boolean(mySquad.constructorId && !validConstructor));
 
       setTeamName(mySquad.teamName);
       setManagerName(mySquad.managerName);
@@ -143,6 +153,7 @@ export function FantasyPage({
       setSelectedConstructor(validConstructor);
       setCaptainId(validCaptain);
       setPublicLeaderboard(mySquad.publicLeaderboard);
+      setSwapDriverId(null);
       setFeedback(
         removedAny
           ? {
@@ -158,21 +169,25 @@ export function FantasyPage({
       setSelectedConstructor('');
       setCaptainId('');
       setPublicLeaderboard(true);
+      setSwapDriverId(null);
       setFeedback(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [squadIdentityKey, user?.displayName]);
 
-  // Prune only genuinely removed roster IDs without wiping unsaved form edits
+  // Prune only genuinely removed roster IDs once overrides have loaded
   useEffect(() => {
+    if (!rosterLoaded) return;
     setSelectedDrivers((prev) => {
       const next = prev.filter((id) => drivers.some((d) => d.id === id));
-      return next.length === prev.length ? prev : next;
+      if (next.length === prev.length) return prev;
+      setCaptainId((cap) => (next.includes(cap) ? cap : next[0] || ''));
+      return next;
     });
     setSelectedConstructor((prev) =>
       prev && !teams.some((t) => t.id === prev) ? '' : prev
     );
-  }, [drivers, teams]);
+  }, [drivers, teams, rosterLoaded]);
 
   const totalCost = useMemo(() => {
     let sum = 0;
@@ -230,30 +245,67 @@ export function FantasyPage({
     if (selectedDrivers.includes(driverId)) {
       const next = selectedDrivers.filter((id) => id !== driverId);
       setSelectedDrivers(next);
+      setSwapDriverId(null);
       if (captainId === driverId) {
         setCaptainId(next[0] || '');
       }
-      return;
-    }
-    if (selectedDrivers.length >= 3) {
-      setFeedback({
-        type: 'error',
-        text: 'Remove one driver first — your squad holds exactly 3 drivers.',
-      });
+      const removed = findDriver(driverId);
+      if (removed) {
+        setFeedback({
+          type: 'success',
+          text: `Removed ${removed.name} (${next.length}/3 drivers picked).`,
+        });
+      }
       return;
     }
     const driver = findDriver(driverId);
     if (!driver) return;
-    if (totalCost + getDriverPrice(driver) > FANTASY_BUDGET + 0.001) {
-      setFeedback({
-        type: 'error',
-        text: `Adding ${driver.name} exceeds your $100.0M budget cap.`,
-      });
+    if (selectedDrivers.length >= 3) {
+      setSwapDriverId((prev) => (prev === driverId ? null : driverId));
       return;
     }
     const next = [...selectedDrivers, driverId];
+    const nextTotal = Number((totalCost + getDriverPrice(driver)).toFixed(1));
     setSelectedDrivers(next);
+    setSwapDriverId(null);
     if (!captainId) setCaptainId(driverId);
+    if (nextTotal > FANTASY_BUDGET + 0.001) {
+      setFeedback({
+        type: 'error',
+        text: `Added ${driver.name} — $${(nextTotal - FANTASY_BUDGET).toFixed(1)}M over cap. Swap down to save.`,
+      });
+    } else {
+      setFeedback({
+        type: 'success',
+        text: `Added ${driver.name} (${next.length}/3 drivers picked).`,
+      });
+    }
+  };
+
+  const swapDriver = (incomingId: string, outgoingId: string) => {
+    const incoming = findDriver(incomingId);
+    const outgoing = findDriver(outgoingId);
+    if (!incoming || !outgoing) return;
+    const next = selectedDrivers.map((id) => (id === outgoingId ? incomingId : id));
+    const nextTotal = Number(
+      (totalCost - getDriverPrice(outgoing) + getDriverPrice(incoming)).toFixed(1)
+    );
+    setSelectedDrivers(next);
+    if (captainId === outgoingId) {
+      setCaptainId(incomingId);
+    }
+    setSwapDriverId(null);
+    if (nextTotal > FANTASY_BUDGET + 0.001) {
+      setFeedback({
+        type: 'error',
+        text: `Swapped in ${incoming.name} for ${outgoing.name} — $${(nextTotal - FANTASY_BUDGET).toFixed(1)}M over cap. Swap down to save.`,
+      });
+    } else {
+      setFeedback({
+        type: 'success',
+        text: `Swapped ${outgoing.name} for ${incoming.name}.`,
+      });
+    }
   };
 
   const selectConstructor = (teamId: string) => {
@@ -266,14 +318,19 @@ export function FantasyPage({
     if (!team) return;
     const oldTeam = selectedConstructor ? findTeam(selectedConstructor) : undefined;
     const oldPrice = oldTeam ? getTeamPrice(oldTeam) : 0;
-    if (totalCost - oldPrice + getTeamPrice(team) > FANTASY_BUDGET + 0.001) {
+    const nextTotal = Number((totalCost - oldPrice + getTeamPrice(team)).toFixed(1));
+    setSelectedConstructor(teamId);
+    if (nextTotal > FANTASY_BUDGET + 0.001) {
       setFeedback({
         type: 'error',
-        text: `Selecting ${team.name} exceeds your $100.0M budget cap.`,
+        text: `Selected ${team.name} — $${(nextTotal - FANTASY_BUDGET).toFixed(1)}M over cap. Swap down to save.`,
       });
-      return;
+    } else {
+      setFeedback({
+        type: 'success',
+        text: `Selected ${team.name} as your constructor.`,
+      });
     }
-    setSelectedConstructor(teamId);
   };
 
   const handleSave = async () => {
@@ -489,9 +546,12 @@ export function FantasyPage({
 
         {/* MY TEAM BUILDER */}
         {tab === 'builder' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pb-24 lg:pb-0">
             {/* Left column: Squad panel */}
-            <div className="lg:col-span-5 border border-white/8 bg-[#13161D] rounded-lg p-6 space-y-6 lg:sticky lg:top-24">
+            <div
+              ref={squadPanelRef}
+              className="lg:col-span-5 border border-white/8 bg-[#13161D] rounded-lg p-6 space-y-6 lg:sticky lg:top-24 scroll-mt-24"
+            >
               <div className="space-y-3 border-b border-white/8 pb-4">
                 <div className="flex items-baseline justify-between">
                   <div>
@@ -835,9 +895,20 @@ export function FantasyPage({
               {/* Drivers market */}
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-2">
-                  <h2 className="font-display text-2xl font-bold text-[#F5F7FA]">
-                    Drivers Market
-                  </h2>
+                  <div>
+                    <h2 className="font-display text-2xl font-bold text-[#F5F7FA]">
+                      Drivers Market
+                    </h2>
+                    <p className="text-xs text-[#9AA3B2] mt-0.5 font-mono-num">
+                      {selectedDrivers.length}/3 drivers ·{' '}
+                      <span className={remainingBudget < 0 ? 'text-[#FF6B00] font-semibold' : 'text-[#D1D7E0]'}>
+                        {remainingBudget < 0
+                          ? `$${Math.abs(remainingBudget).toFixed(1)}M over cap`
+                          : `$${remainingBudget.toFixed(1)}M left`}
+                      </span>
+                      {selectedDrivers.length >= 3 && ' · Tap Swap to replace a driver'}
+                    </p>
+                  </div>
                   <div className="flex flex-wrap items-center gap-1">
                     <button
                       type="button"
@@ -867,80 +938,203 @@ export function FantasyPage({
                   </div>
                 </div>
 
+                {feedback && (
+                  <p
+                    role="status"
+                    className={`text-xs px-3 py-2.5 rounded-md border ${
+                      feedback.type === 'success'
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                        : 'bg-[#FF6B00]/10 border-[#FF6B00]/30 text-orange-200'
+                    }`}
+                  >
+                    {feedback.text}
+                  </p>
+                )}
+
                 <div className="border border-white/8 bg-[#13161D] rounded-lg divide-y divide-white/8">
                   {marketDrivers.map((driver) => {
                     const team = findTeam(driver.teamId);
                     if (!team) return null;
                     const picked = selectedDrivers.includes(driver.id);
+                    const squadFull = selectedDrivers.length >= 3;
+                    const isSwappingThis = swapDriverId === driver.id;
                     const pts = driverFantasyPointsMap[driver.id] ?? 0;
 
                     return (
-                      <div
-                        key={driver.id}
-                        className="flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-white/[0.02] transition-colors"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
-                            style={{ backgroundColor: team.primaryColor }}
-                            aria-hidden="true"
-                          />
-                          <div className="min-w-0">
-                            {onOpenDriver ? (
-                              <button
-                                type="button"
-                                onClick={() => onOpenDriver(driver.id)}
-                                className="text-sm font-semibold text-[#F5F7FA] hover:text-[#FF6B00] transition-colors truncate block text-left cursor-pointer"
-                              >
-                                {driver.name}
-                              </button>
-                            ) : (
-                              <p className="text-sm font-semibold text-[#F5F7FA] truncate">
-                                {driver.name}
+                      <div key={driver.id} className="transition-colors">
+                        <div className="flex items-center justify-between gap-3 sm:gap-4 px-4 py-3.5 hover:bg-white/[0.02]">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
+                              style={{ backgroundColor: team.primaryColor }}
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              {onOpenDriver ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenDriver(driver.id)}
+                                  className="text-sm font-semibold text-[#F5F7FA] hover:text-[#FF6B00] transition-colors truncate block text-left cursor-pointer"
+                                >
+                                  {driver.name}
+                                </button>
+                              ) : (
+                                <p className="text-sm font-semibold text-[#F5F7FA] truncate">
+                                  {driver.name}
+                                </p>
+                              )}
+                              <p className="text-xs text-[#9AA3B2] truncate">
+                                {team.name} · {driver.role}
                               </p>
-                            )}
-                            <p className="text-xs text-[#9AA3B2] truncate">
-                              {team.name} · {driver.role}
-                            </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+                            <span className="hidden sm:inline font-mono-num text-xs text-[#9AA3B2]">
+                              {pts} pts
+                            </span>
+                            <div className="text-right min-w-[64px]">
+                              <span className="font-mono-num text-sm font-semibold text-[#F5F7FA] block leading-tight">
+                                ${getDriverPrice(driver).toFixed(1)}M
+                              </span>
+                              {(driverPrices?.[driver.id]?.delta ?? 0) !== 0 && (
+                                <span
+                                  className={`font-mono-num text-[11px] font-semibold block leading-tight ${
+                                    (driverPrices?.[driver.id]?.delta ?? 0) > 0
+                                      ? 'text-[#34A853]'
+                                      : 'text-[#FF6B00]'
+                                  }`}
+                                >
+                                  {formatDelta(driverPrices?.[driver.id]?.delta ?? 0)}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => toggleDriver(driver.id)}
+                              className={`relative z-10 min-h-[40px] min-w-[68px] px-3.5 py-2 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1 cursor-pointer ${
+                                picked
+                                  ? 'bg-[#FF6B00] text-white hover:bg-[#E05E00]'
+                                  : isSwappingThis
+                                  ? 'bg-[#FF6B00]/15 text-[#FF8A3D] border border-[#FF6B00]'
+                                  : 'bg-[#1A1E27] text-[#F5F7FA] border border-white/15 hover:border-[#FF6B00]/60'
+                              }`}
+                            >
+                              {picked ? (
+                                'Picked'
+                              ) : squadFull ? (
+                                <>
+                                  <ArrowLeftRight className="w-3 h-3" />
+                                  Swap
+                                </>
+                              ) : (
+                                'Add'
+                              )}
+                            </button>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-4 shrink-0">
-                          <span className="hidden sm:inline font-mono-num text-xs text-[#9AA3B2]">
-                            {pts} pts
-                          </span>
-                          <div className="text-right min-w-[68px]">
-                            <span className="font-mono-num text-sm font-semibold text-[#F5F7FA] block leading-tight">
-                              ${getDriverPrice(driver).toFixed(1)}M
-                            </span>
-                            {(driverPrices?.[driver.id]?.delta ?? 0) !== 0 && (
-                              <span
-                                className={`font-mono-num text-[11px] font-semibold block leading-tight ${
-                                  (driverPrices?.[driver.id]?.delta ?? 0) > 0
-                                    ? 'text-[#34A853]'
-                                    : 'text-[#FF6B00]'
-                                }`}
+                        {isSwappingThis && (
+                          <div className="px-4 pb-4 pt-2 bg-[#0B0D11] border-t border-white/8 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-[#F5F7FA]">
+                                Replace which driver with {driver.name}?
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setSwapDriverId(null)}
+                                className="text-xs text-[#9AA3B2] hover:text-[#F5F7FA] px-2 py-1 cursor-pointer"
                               >
-                                {formatDelta(driverPrices?.[driver.id]?.delta ?? 0)}
-                              </span>
-                            )}
+                                Cancel
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              {selectedDrivers.map((currentId) => {
+                                const currentDrv = findDriver(currentId);
+                                if (!currentDrv) return null;
+                                const projectedTotal = Number(
+                                  (
+                                    totalCost -
+                                    getDriverPrice(currentDrv) +
+                                    getDriverPrice(driver)
+                                  ).toFixed(1)
+                                );
+                                const projectedLeft = Number(
+                                  (FANTASY_BUDGET - projectedTotal).toFixed(1)
+                                );
+                                return (
+                                  <button
+                                    key={currentId}
+                                    type="button"
+                                    onClick={() => swapDriver(driver.id, currentId)}
+                                    className="text-left p-2.5 rounded-sm border border-white/12 bg-[#13161D] hover:border-[#FF6B00] transition-colors cursor-pointer"
+                                  >
+                                    <p className="text-xs font-semibold text-[#F5F7FA] truncate">
+                                      Out: {currentDrv.name}
+                                    </p>
+                                    <p
+                                      className={`text-[11px] font-mono-num mt-0.5 ${
+                                        projectedLeft < 0 ? 'text-[#FF8A3D]' : 'text-[#34A853]'
+                                      }`}
+                                    >
+                                      {projectedLeft < 0
+                                        ? `$${Math.abs(projectedLeft).toFixed(1)}M over`
+                                        : `$${projectedLeft.toFixed(1)}M left`}
+                                    </p>
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => toggleDriver(driver.id)}
-                            className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
-                              picked
-                                ? 'bg-[#FF6B00] text-white'
-                                : 'bg-[#1A1E27] text-[#F5F7FA] border border-white/15 hover:border-white/30'
-                            }`}
-                          >
-                            {picked ? 'Picked' : 'Add'}
-                          </button>
-                        </div>
+                        )}
                       </div>
                     );
                   })}
                 </div>
+              </div>
+            </div>
+
+            {/* Sticky mobile summary bar so users always see squad & budget while scrolling the market */}
+            <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-white/15 bg-[#0A0B0E]/95 backdrop-blur-md px-4 py-3 space-y-2">
+              {feedback && (
+                <p
+                  role="status"
+                  className={`text-[11px] px-2.5 py-1.5 rounded-sm border truncate ${
+                    feedback.type === 'success'
+                      ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                      : 'bg-[#FF6B00]/15 border-[#FF6B00]/40 text-orange-200'
+                  }`}
+                >
+                  {feedback.text}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] text-[#9AA3B2] font-mono-num">
+                    {selectedDrivers.length}/3 drivers · {selectedConstructor ? 1 : 0}/1 team
+                  </p>
+                  <p
+                    className={`text-sm font-bold font-mono-num ${
+                      remainingBudget < 0 ? 'text-[#FF6B00]' : 'text-[#F5F7FA]'
+                    }`}
+                  >
+                    {remainingBudget < 0
+                      ? `$${Math.abs(remainingBudget).toFixed(1)}M over cap`
+                      : `$${remainingBudget.toFixed(1)}M left`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    squadPanelRef.current?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'start',
+                    })
+                  }
+                  className="min-h-[40px] px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-white text-xs font-semibold rounded-sm whitespace-nowrap cursor-pointer"
+                >
+                  My Squad ({selectedDrivers.length}/3)
+                </button>
               </div>
             </div>
           </div>

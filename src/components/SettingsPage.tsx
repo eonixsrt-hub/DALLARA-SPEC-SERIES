@@ -11,6 +11,7 @@ import {
   Palette,
   RotateCcw,
   Search,
+  ShieldCheck,
   Sun,
   Trash2,
   Type,
@@ -45,6 +46,7 @@ interface SettingsPageProps {
   onResetSettings: () => void;
   onSignIn: () => void;
   onOpenBugCentre?: () => void;
+  onOpenPrivacy?: () => void;
 }
 
 type NotifStatus =
@@ -231,6 +233,7 @@ export function SettingsPage({
   onResetSettings,
   onSignIn,
   onOpenBugCentre,
+  onOpenPrivacy,
 }: SettingsPageProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const savedTimerRef = useRef<number | null>(null);
@@ -1306,6 +1309,29 @@ export function SettingsPage({
             className="px-4 py-2 border border-[#FF6B00]/50 text-[#FF6B00] hover:bg-[#FF6B00]/10 font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm cursor-pointer whitespace-nowrap"
           >
             Open Bug Report Centre
+          </button>
+        </section>
+      )}
+
+      {onOpenPrivacy && (
+        <section className="border border-white/10 bg-[#12141A] rounded-md px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="w-5 h-5 text-[#FF6B00] shrink-0 mt-0.5" />
+            <div>
+              <h2 className="font-display-italic text-xl uppercase text-[#F5F7FA] leading-none">
+                Privacy Policy &amp; Disclaimers
+              </h2>
+              <p className="text-xs text-[#9AA3B2] mt-1">
+                See what data we store, how Firebase is used, your deletion rights, and trademark notices.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenPrivacy}
+            className="px-4 py-2 border border-white/15 text-[#F5F7FA] hover:border-[#FF6B00]/60 hover:text-[#FF6B00] font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm cursor-pointer whitespace-nowrap transition-colors"
+          >
+            View Privacy Policy
           </button>
         </section>
       )}

@@ -128,6 +128,7 @@ export type TranslationKey =
   | 'nav.fantasy'
   | 'nav.settings'
   | 'nav.bugs'
+  | 'nav.privacy'
   | 'nav.signIn'
   | 'nav.signOut'
   | 'home.latestNews'
@@ -173,6 +174,7 @@ const EN_GB: Record<TranslationKey, string> = {
   'nav.fantasy': 'FANTASY',
   'nav.settings': 'SETTINGS',
   'nav.bugs': 'BUG REPORTS',
+  'nav.privacy': 'PRIVACY POLICY',
   'nav.signIn': 'SIGN IN',
   'nav.signOut': 'Sign Out',
   'home.latestNews': 'Latest News',

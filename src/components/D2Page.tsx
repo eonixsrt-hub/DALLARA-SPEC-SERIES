@@ -54,6 +54,7 @@ export type D2Tab =
 interface D2PageProps {
   d2Teams?: D2Team[];
   d2Drivers?: D2Driver[];
+  rosterLoaded?: boolean;
   onOpenTeamEditor?: () => void;
   onSwitchToD1: () => void;
   onNavigate: (page: PageRoute) => void;
@@ -169,6 +170,7 @@ function D2TeamBadge({ team, size = 'md' }: { team: D2Team; size?: 'xs' | 'sm' |
 export function D2Page({
   d2Teams = D2_TEAMS,
   d2Drivers = D2_DRIVERS,
+  rosterLoaded = true,
   onOpenTeamEditor,
   onSwitchToD1,
   onNavigate,
@@ -902,6 +904,7 @@ export function D2Page({
           <D2FantasySection
             d2Teams={d2Teams}
             d2Drivers={d2Drivers}
+            rosterLoaded={rosterLoaded}
             results={d2Results}
             rounds={D2_CALENDAR}
             user={user}
