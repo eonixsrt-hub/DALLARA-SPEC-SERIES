@@ -168,11 +168,11 @@ export function TeamEditorModal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !saving && !logoUploading) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, saving, logoUploading, onClose]);
 
   const activeTeams = useMemo(
     () => (tier === 'd1' ? d1Teams : d2Teams),
@@ -546,7 +546,7 @@ export function TeamEditorModal({
       role="dialog"
       aria-modal="true"
       aria-label="Team and Driver Editor"
-      onClick={onClose}
+      onClick={() => !saving && !logoUploading && onClose()}
     >
       <div
         className="w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-[#12141A] border border-white/12 rounded-lg shadow-2xl"

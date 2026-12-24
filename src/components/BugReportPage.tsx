@@ -457,7 +457,7 @@ export function BugReportPage({
                     className="w-full px-3.5 py-2.5 bg-[#0B0D11] border border-white/15 rounded-md text-sm text-[#F5F7FA] placeholder:text-[#6B7485] focus:outline-none focus:border-[#FF6B00] resize-y"
                   />
                   <p className="text-[11px] text-[#9AA3B2] mt-1 text-right font-mono-num">
-                    {description.length} / 2000
+                    {description.length.toLocaleString('en-GB')} / 2,000
                   </p>
                 </div>
 

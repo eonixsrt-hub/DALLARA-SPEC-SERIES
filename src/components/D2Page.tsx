@@ -902,6 +902,8 @@ export function D2Page({
           <D2FantasySection
             d2Teams={d2Teams}
             d2Drivers={d2Drivers}
+            results={d2Results}
+            rounds={D2_CALENDAR}
             user={user}
             mySquad={d2MySquad}
             leaderboard={d2Leaderboard}

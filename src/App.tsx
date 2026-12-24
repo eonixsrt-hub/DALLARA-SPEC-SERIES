@@ -73,9 +73,11 @@ import {
   mergeD2Roster,
 } from './lib/roster';
 import {
+  buildLockedRoundLineups,
   computeD2Standings,
   computeDriverCareer,
   computeDynamicFantasyPrices,
+  computeSquadCurrentCost,
   computeStandings,
   computeTeamCareer,
 } from './lib/scoring';
@@ -87,6 +89,7 @@ import {
   BugSeverity,
   BugStatus,
   DotdVote,
+  FANTASY_BUDGET,
   FantasyTeam,
   ImageKey,
   NewsArticle,
@@ -637,12 +640,29 @@ function AppInner() {
     publicLeaderboard: boolean;
   }) => {
     if (!user) return;
+    const cost = computeSquadCurrentCost(
+      data.driverIds,
+      data.constructorId,
+      d1Roster.drivers,
+      d1Roster.teams,
+      d1Prices.driverPrices,
+      d1Prices.teamPrices
+    );
+    if (cost > FANTASY_BUDGET + 0.001) {
+      throw new Error(
+        `Your squad is $${cost.toFixed(1)}M ($${(cost - FANTASY_BUDGET).toFixed(1)}M over the $${FANTASY_BUDGET.toFixed(1)}M cap). Swap a driver or constructor to get under budget.`
+      );
+    }
+
     const path = `fantasyTeams/${user.uid}`;
     const ref = doc(db, 'fantasyTeams', user.uid);
     let docExists = false;
     try {
       const snap = await getDoc(ref);
       docExists = snap.exists();
+      const existingSquad = docExists ? (snap.data() as FantasyTeam) : null;
+      const roundLineups = buildLockedRoundLineups(existingSquad, mergedResults);
+
       if (docExists) {
         await updateDoc(ref, {
           managerName: data.managerName,
@@ -651,6 +671,7 @@ function AppInner() {
           constructorId: data.constructorId,
           captainDriverId: data.captainDriverId,
           publicLeaderboard: data.publicLeaderboard,
+          roundLineups,
           updatedAt: serverTimestamp(),
         });
       } else {
@@ -662,6 +683,7 @@ function AppInner() {
           constructorId: data.constructorId,
           captainDriverId: data.captainDriverId,
           publicLeaderboard: data.publicLeaderboard,
+          roundLineups,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -669,6 +691,7 @@ function AppInner() {
       const nextLocal: FantasyTeam = {
         ownerId: user.uid,
         ...data,
+        roundLineups,
       };
       setMySquad(nextLocal);
       setLeaderboard((prev) => {
@@ -776,12 +799,29 @@ function AppInner() {
     publicLeaderboard: boolean;
   }) => {
     if (!user) return;
+    const cost = computeSquadCurrentCost(
+      data.driverIds,
+      data.constructorId,
+      d2Roster.drivers,
+      d2Roster.teams,
+      d2Prices.driverPrices,
+      d2Prices.teamPrices
+    );
+    if (cost > FANTASY_BUDGET + 0.001) {
+      throw new Error(
+        `Your DSS2 squad is $${cost.toFixed(1)}M ($${(cost - FANTASY_BUDGET).toFixed(1)}M over the $${FANTASY_BUDGET.toFixed(1)}M cap). Swap a driver or constructor to get under budget.`
+      );
+    }
+
     const path = `d2FantasyTeams/${user.uid}`;
     const ref = doc(db, 'd2FantasyTeams', user.uid);
     let docExists = false;
     try {
       const snap = await getDoc(ref);
       docExists = snap.exists();
+      const existingSquad = docExists ? (snap.data() as FantasyTeam) : null;
+      const roundLineups = buildLockedRoundLineups(existingSquad, d2RaceResults);
+
       if (docExists) {
         await updateDoc(ref, {
           managerName: data.managerName,
@@ -790,6 +830,7 @@ function AppInner() {
           constructorId: data.constructorId,
           captainDriverId: data.captainDriverId,
           publicLeaderboard: data.publicLeaderboard,
+          roundLineups,
           updatedAt: serverTimestamp(),
         });
       } else {
@@ -801,6 +842,7 @@ function AppInner() {
           constructorId: data.constructorId,
           captainDriverId: data.captainDriverId,
           publicLeaderboard: data.publicLeaderboard,
+          roundLineups,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -808,6 +850,7 @@ function AppInner() {
       const nextLocal: FantasyTeam = {
         ownerId: user.uid,
         ...data,
+        roundLineups,
       };
       setD2MySquad(nextLocal);
       setD2Leaderboard((prev) => {
@@ -1808,6 +1851,8 @@ function AppInner() {
               <FantasyPage
                 teams={d1Roster.teams}
                 drivers={d1Roster.drivers}
+                results={mergedResults}
+                rounds={CALENDAR}
                 user={user}
                 mySquad={mySquad}
                 leaderboard={leaderboard}

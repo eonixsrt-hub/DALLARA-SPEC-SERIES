@@ -274,20 +274,24 @@ export function ArticleReaderModal({
 }: ArticleReaderModalProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     setImgFailed(false);
     setVideoFailed(false);
+    setDeleting(false);
+    setDeleteError('');
   }, [article?.id, article?.imageUrl, article?.videoUrl]);
 
   useEffect(() => {
     if (!article) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !deleting) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [article, onClose]);
+  }, [article, deleting, onClose]);
 
   if (!article) return null;
   const paragraphs = article.body.split('\n').filter((p) => p.trim().length > 0);
@@ -303,7 +307,7 @@ export function ArticleReaderModal({
       role="dialog"
       aria-modal="true"
       aria-label={article.title}
-      onClick={onClose}
+      onClick={() => !deleting && onClose()}
     >
       <div
         className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#13161D] border border-white/12 rounded-sm"
@@ -332,9 +336,10 @@ export function ArticleReaderModal({
           </div>
           <button
             type="button"
+            disabled={deleting}
             onClick={onClose}
             aria-label="Close article"
-            className="p-2 text-[#9AA3B2] hover:text-white rounded-sm cursor-pointer"
+            className="p-2 text-[#9AA3B2] hover:text-white rounded-sm cursor-pointer disabled:opacity-40"
           >
             <X className="w-5 h-5" />
           </button>
@@ -377,18 +382,34 @@ export function ArticleReaderModal({
           </div>
 
           {canDelete && (
-            <div className="mt-8 pt-5 border-t border-white/10 flex justify-end">
-              <button
-                type="button"
-                onClick={async () => {
-                  await onDelete?.(article.id);
-                  onClose();
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#FF6B00] border border-[#FF6B00]/30 rounded-sm hover:bg-[#FF6B00]/10 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Delete Article
-              </button>
+            <div className="mt-8 pt-5 border-t border-white/10 space-y-2.5">
+              {deleteError && (
+                <p className="text-xs text-[#FF6B00] text-right" role="alert">
+                  {deleteError}
+                </p>
+              )}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={async () => {
+                    setDeleteError('');
+                    setDeleting(true);
+                    try {
+                      await onDelete?.(article.id);
+                      onClose();
+                    } catch {
+                      setDeleteError('Could not delete this article right now. Please try again.');
+                    } finally {
+                      setDeleting(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#FF6B00] border border-[#FF6B00]/30 rounded-sm hover:bg-[#FF6B00]/10 disabled:opacity-50 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {deleting ? 'Deleting…' : 'Delete Article'}
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -902,7 +923,7 @@ export function ArticleComposerModal({
                         ? 'Preparing photo…'
                         : uploadedPhotoDataUrl
                           ? 'Change photo'
-                          : 'Upload photo from phone'}
+                          : 'Upload photo from device'}
                     </button>
 
                     {uploadedPhotoDataUrl && (
@@ -918,7 +939,7 @@ export function ArticleComposerModal({
                   </div>
 
                   <p className="text-[11px] text-[#9AA3B2] leading-relaxed">
-                    Pick a photo from your phone gallery, camera, or files (JPEG, PNG, or WebP). Images are resized automatically so stories load quickly.
+                    Pick a photo from your device gallery, camera, or files (JPEG, PNG, or WebP). Images are resized automatically so stories load quickly.
                   </p>
 
                   {uploadedPhotoDataUrl && uploadedPhotoName && (
@@ -941,7 +962,7 @@ export function ArticleComposerModal({
                         ? 'Preparing video…'
                         : selectedVideoFile
                           ? 'Change video'
-                          : 'Upload video from phone'}
+                          : 'Upload video from device'}
                     </button>
 
                     {selectedVideoFile && (

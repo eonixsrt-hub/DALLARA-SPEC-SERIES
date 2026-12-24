@@ -143,6 +143,27 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidFantasyRoundSnapshot(snap) {
+      return snap is map &&
+        snap.keys().hasAll(['roundId', 'driverIds', 'constructorId', 'captainDriverId']) &&
+        snap.keys().hasOnly(['roundId', 'driverIds', 'constructorId', 'captainDriverId']) &&
+        snap.roundId is string && snap.roundId.size() >= 2 && snap.roundId.size() <= 32 && snap.roundId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        snap.driverIds is list &&
+        (snap.driverIds.size() == 0 || snap.driverIds.size() == 3) &&
+        snap.constructorId is string && snap.constructorId.size() <= 40 &&
+        snap.captainDriverId is string && snap.captainDriverId.size() <= 64 &&
+        (
+          (snap.driverIds.size() == 0 && snap.constructorId == '' && snap.captainDriverId == '') ||
+          (snap.driverIds.size() == 3 &&
+            snap.driverIds[0] is string && snap.driverIds[1] is string && snap.driverIds[2] is string &&
+            snap.driverIds[0] != snap.driverIds[1] &&
+            snap.driverIds[0] != snap.driverIds[2] &&
+            snap.driverIds[1] != snap.driverIds[2] &&
+            snap.captainDriverId in snap.driverIds &&
+            snap.constructorId.size() >= 2 && snap.constructorId.matches('^[a-zA-Z0-9_\\-]+$'))
+        );
+    }
+
     // Validation blueprint: FantasyTeam (strictly 3 drivers, captain must be in driverIds, no PII)
     function isValidFantasyTeam(data) {
       return data.keys().hasAll([
@@ -153,7 +174,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'ownerId', 'managerName', 'teamName', 'driverIds',
           'constructorId', 'captainDriverId', 'publicLeaderboard',
-          'createdAt', 'updatedAt'
+          'roundLineups', 'createdAt', 'updatedAt'
         ]) &&
         data.ownerId is string && data.ownerId.size() >= 6 && data.ownerId.size() <= 128 &&
         data.ownerId == request.auth.uid &&
@@ -168,6 +189,14 @@ service cloud.firestore {
         data.captainDriverId is string && data.captainDriverId.size() >= 2 && data.captainDriverId.size() <= 64 && data.captainDriverId.matches('^[a-zA-Z0-9_\\-]+$') &&
         data.captainDriverId in data.driverIds &&
         data.publicLeaderboard is bool &&
+        (!('roundLineups' in data) || (
+          data.roundLineups is list &&
+          data.roundLineups.size() <= 15 &&
+          (data.roundLineups.size() == 0 || (
+            isValidFantasyRoundSnapshot(data.roundLineups[0]) &&
+            isValidFantasyRoundSnapshot(data.roundLineups[data.roundLineups.size() - 1])
+          ))
+        )) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -469,9 +498,13 @@ service cloud.firestore {
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
+        (!('roundLineups' in existing()) || (
+          'roundLineups' in incoming() &&
+          incoming().roundLineups.hasAll(existing().roundLineups)
+        )) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'managerName', 'teamName', 'driverIds', 'constructorId',
-          'captainDriverId', 'publicLeaderboard', 'updatedAt'
+          'captainDriverId', 'publicLeaderboard', 'roundLineups', 'updatedAt'
         ]);
       allow delete: if isValidId(ownerId) && (isOwner(ownerId) || isAdmin());
     }
@@ -488,9 +521,13 @@ service cloud.firestore {
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
+        (!('roundLineups' in existing()) || (
+          'roundLineups' in incoming() &&
+          incoming().roundLineups.hasAll(existing().roundLineups)
+        )) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'managerName', 'teamName', 'driverIds', 'constructorId',
-          'captainDriverId', 'publicLeaderboard', 'updatedAt'
+          'captainDriverId', 'publicLeaderboard', 'roundLineups', 'updatedAt'
         ]);
       allow delete: if isValidId(ownerId) && (isOwner(ownerId) || isAdmin());
     }

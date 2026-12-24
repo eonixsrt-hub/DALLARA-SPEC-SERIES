@@ -81,11 +81,11 @@ export function RaceDetailModal({
   useEffect(() => {
     if (!round) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !saving) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [round, onClose]);
+  }, [round, saving, onClose]);
 
   if (!round) return null;
 
@@ -122,7 +122,7 @@ export function RaceDetailModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${round.circuit} race weekend`}
-      onClick={onClose}
+      onClick={() => !saving && onClose()}
     >
       <div
         className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#13161D] border border-white/12 rounded-lg"

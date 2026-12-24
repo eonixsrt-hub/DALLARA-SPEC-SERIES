@@ -9,23 +9,27 @@ import {
 } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CALENDAR,
   DRIVERS,
   TEAMS,
 } from '../data/leagueData';
 import {
-  computeFantasySquadScore,
+  computeFantasySquadBreakdown,
   DriverPriceQuote,
   PriceMover,
   RACE_POINTS,
+  RoundRef,
   SPRINT_POINTS,
 } from '../lib/scoring';
-import { Driver, FANTASY_BUDGET, FantasyTeam, Team } from '../types/league';
+import { Driver, FANTASY_BUDGET, FantasyTeam, RaceResult, Team } from '../types/league';
 import { PageBanner } from './PageBanner';
 import { TeamLogo } from './TeamLogo';
 
 interface FantasyPageProps {
   teams?: Team[];
   drivers?: Driver[];
+  results?: RaceResult[];
+  rounds?: RoundRef[];
   user: User | null;
   mySquad: FantasyTeam | null;
   leaderboard: FantasyTeam[];
@@ -60,6 +64,8 @@ function formatDelta(delta: number): string {
 export function FantasyPage({
   teams = TEAMS,
   drivers = DRIVERS,
+  results = [],
+  rounds = CALENDAR,
   user,
   mySquad,
   leaderboard,
@@ -112,7 +118,7 @@ export function FantasyPage({
 
   const hydratedKeyRef = useRef<string>('');
   const squadIdentityKey = mySquad
-    ? `${user?.uid || ''}|${mySquad.ownerId}|${mySquad.teamName}|${mySquad.managerName}|${mySquad.driverIds.join(',')}|${mySquad.constructorId}|${mySquad.captainDriverId}|${mySquad.publicLeaderboard ? '1' : '0'}`
+    ? `${user?.uid || ''}|${mySquad.ownerId}|${mySquad.teamName}|${mySquad.managerName}|${mySquad.driverIds.join(',')}|${mySquad.constructorId}|${mySquad.captainDriverId}|${mySquad.publicLeaderboard ? '1' : '0'}|${mySquad.roundLineups?.length ?? 0}`
     : `${user?.uid || ''}|none`;
 
   useEffect(() => {
@@ -183,36 +189,41 @@ export function FantasyPage({
 
   const remainingBudget = Number((FANTASY_BUDGET - totalCost).toFixed(1));
 
-  const projectedScore = useMemo(() => {
-    let pts = 0;
-    for (const dId of selectedDrivers) {
-      const base = driverFantasyPointsMap[dId] ?? 0;
-      pts += dId === captainId ? base * 2 : base;
-    }
-    if (selectedConstructor) {
-      pts += constructorFantasyPointsMap[selectedConstructor] ?? 0;
-    }
-    return pts;
-  }, [
-    selectedDrivers,
-    selectedConstructor,
-    captainId,
-    driverFantasyPointsMap,
-    constructorFantasyPointsMap,
-  ]);
+  const isOverBudget = totalCost > FANTASY_BUDGET + 0.001;
+
+  const myBreakdown = useMemo(() => {
+    if (!mySquad) return null;
+    return computeFantasySquadBreakdown(
+      mySquad,
+      results,
+      drivers,
+      teams,
+      driverPrices,
+      teamPrices,
+      rounds
+    );
+  }, [mySquad, results, drivers, teams, driverPrices, teamPrices, rounds]);
 
   const rankedLeaderboard = useMemo(() => {
     return leaderboard
-      .map((entry) => ({
-        entry,
-        score: computeFantasySquadScore(
+      .map((entry) => {
+        const breakdown = computeFantasySquadBreakdown(
           entry,
-          driverFantasyPointsMap,
-          constructorFantasyPointsMap
-        ),
-      }))
+          results,
+          drivers,
+          teams,
+          driverPrices,
+          teamPrices,
+          rounds
+        );
+        return {
+          entry,
+          score: breakdown.totalScore,
+          breakdown,
+        };
+      })
       .sort((a, b) => b.score - a.score);
-  }, [leaderboard, driverFantasyPointsMap, constructorFantasyPointsMap]);
+  }, [leaderboard, results, drivers, teams, driverPrices, teamPrices, rounds]);
 
   const toggleDriver = (driverId: string) => {
     setFeedback(null);
@@ -299,6 +310,13 @@ export function FantasyPage({
       });
       return;
     }
+    if (totalCost > FANTASY_BUDGET + 0.001) {
+      setFeedback({
+        type: 'error',
+        text: `Your squad is $${totalCost.toFixed(1)}M ($${(totalCost - FANTASY_BUDGET).toFixed(1)}M over the $${FANTASY_BUDGET.toFixed(1)}M cap). Swap a driver or constructor to get under budget before saving.`,
+      });
+      return;
+    }
     const finalCaptain = selectedDrivers.includes(captainId)
       ? captainId
       : selectedDrivers[0];
@@ -316,12 +334,15 @@ export function FantasyPage({
       setCaptainId(finalCaptain);
       setFeedback({
         type: 'success',
-        text: 'Fantasy lineup saved to Season 1 leaderboard.',
+        text: 'Fantasy lineup saved. Previous-round points stay locked and changes apply from the next race weekend.',
       });
-    } catch {
+    } catch (err) {
       setFeedback({
         type: 'error',
-        text: 'Could not save your lineup. Please verify you are signed in with a verified email.',
+        text:
+          err instanceof Error && err.message.includes('over the')
+            ? err.message
+            : 'Could not save your lineup. Please verify you are signed in with a verified email.',
       });
     } finally {
       setSaving(false);
@@ -471,23 +492,43 @@ export function FantasyPage({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left column: Squad panel */}
             <div className="lg:col-span-5 border border-white/8 bg-[#13161D] rounded-lg p-6 space-y-6 lg:sticky lg:top-24">
-              <div className="flex items-baseline justify-between border-b border-white/8 pb-4">
-                <div>
-                  <p className="text-xs text-[#9AA3B2]">Budget Remaining</p>
+              <div className="space-y-3 border-b border-white/8 pb-4">
+                <div className="flex items-baseline justify-between">
+                  <div>
+                    <p className="text-xs text-[#9AA3B2]">Budget Remaining</p>
+                    <p
+                      className={`font-display text-4xl font-bold font-mono-num ${
+                        remainingBudget < 0 ? 'text-[#FF6B00]' : 'text-[#F5F7FA]'
+                      }`}
+                    >
+                      ${remainingBudget.toFixed(1)}M
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs text-[#9AA3B2]">Squad Points</p>
+                    <p className="font-display text-4xl font-bold font-mono-num text-[#F5F7FA]">
+                      {myBreakdown?.totalScore ?? 0}
+                    </p>
+                  </div>
+                </div>
+                {myBreakdown && myBreakdown.lockedRoundCount > 0 && (
+                  <p className="text-xs text-[#9AA3B2]">
+                    Previous {myBreakdown.lockedRoundCount}{' '}
+                    {myBreakdown.lockedRoundCount === 1 ? 'round' : 'rounds'} locked:{' '}
+                    <span className="font-mono-num text-[#F5F7FA] font-semibold">
+                      {myBreakdown.lockedScore} pts
+                    </span>
+                    . Lineup changes apply from the next weekend.
+                  </p>
+                )}
+                {isOverBudget && (
                   <p
-                    className={`font-display text-4xl font-bold font-mono-num ${
-                      remainingBudget < 0 ? 'text-[#FF6B00]' : 'text-[#F5F7FA]'
-                    }`}
+                    role="alert"
+                    className="text-xs px-3 py-2 rounded-md border bg-[#FF6B00]/12 border-[#FF6B00]/40 text-orange-200"
                   >
-                    ${remainingBudget.toFixed(1)}M
+                    Over budget (${totalCost.toFixed(1)}M / ${FANTASY_BUDGET.toFixed(1)}M) — you earn 0 pts for any round entered above cap. Swap down to save.
                   </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs text-[#9AA3B2]">Live Points</p>
-                  <p className="font-display text-4xl font-bold font-mono-num text-[#F5F7FA]">
-                    {projectedScore}
-                  </p>
-                </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -679,7 +720,7 @@ export function FantasyPage({
               <div className="flex items-center gap-3 pt-1">
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={saving || isOverBudget}
                   onClick={handleSave}
                   className="flex-1 py-3 bg-[#FF6B00] text-white text-sm font-semibold rounded-md hover:bg-[#E05E00] disabled:opacity-60 transition-colors cursor-pointer"
                 >
@@ -938,19 +979,12 @@ export function FantasyPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/8">
-                  {rankedLeaderboard.map(({ entry, score }, idx) => {
+                  {rankedLeaderboard.map(({ entry, score, breakdown }, idx) => {
                     const ctor = findTeam(entry.constructorId);
                     const cap = findDriver(entry.captainDriverId);
                     const isMine = user?.uid === entry.ownerId;
                     const isExpanded = expandedOwnerId === entry.ownerId;
-                    const squadCost = Number(
-                      (
-                        entry.driverIds.reduce((sum, dId) => {
-                          const d = findDriver(dId);
-                          return sum + (d ? getDriverPrice(d) : 0);
-                        }, 0) + (ctor ? getTeamPrice(ctor) : 0)
-                      ).toFixed(1)
-                    );
+                    const squadCost = breakdown.currentCost;
                     const budgetLeft = Number((FANTASY_BUDGET - squadCost).toFixed(1));
                     const ctorPts = constructorFantasyPointsMap[entry.constructorId] ?? 0;
 
@@ -975,8 +1009,15 @@ export function FantasyPage({
                             {idx + 1}
                           </td>
                           <td className="py-3.5 px-4 font-semibold text-[#F5F7FA]">
-                            {entry.teamName}
-                            {isMine ? ' (You)' : ''}
+                            <span>
+                              {entry.teamName}
+                              {isMine ? ' (You)' : ''}
+                            </span>
+                            {breakdown.isCurrentlyOverBudget && (
+                              <span className="ml-2 inline-block px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] rounded-xs bg-[#FF6B00]/20 text-[#FF8A3D] border border-[#FF6B00]/40 align-middle">
+                                Over cap
+                              </span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 text-[#C7CEDB]">
                             {entry.managerName}
@@ -1025,11 +1066,23 @@ export function FantasyPage({
                                       {entry.teamName} — Lineup Breakdown
                                     </p>
                                     <p className="text-xs text-[#9AA3B2] mt-1">
-                                      Managed by {entry.managerName} · Budget spent{' '}
-                                      <span className="font-mono-num text-[#F5F7FA]">
+                                      Managed by {entry.managerName} · Current value{' '}
+                                      <span
+                                        className={`font-mono-num ${
+                                          breakdown.isCurrentlyOverBudget
+                                            ? 'text-[#FF6B00] font-semibold'
+                                            : 'text-[#F5F7FA]'
+                                        }`}
+                                      >
                                         ${squadCost.toFixed(1)}M / ${FANTASY_BUDGET.toFixed(1)}M
                                       </span>{' '}
-                                      (<span className="font-mono-num">${budgetLeft.toFixed(1)}M</span> left)
+                                      (
+                                      <span className="font-mono-num">
+                                        {budgetLeft < 0
+                                          ? `+$${Math.abs(budgetLeft).toFixed(1)}M over`
+                                          : `$${budgetLeft.toFixed(1)}M left`}
+                                      </span>
+                                      )
                                     </p>
                                   </div>
                                   <div className="text-right">
@@ -1041,6 +1094,40 @@ export function FantasyPage({
                                     </p>
                                   </div>
                                 </div>
+
+                                {breakdown.rounds.length > 0 && (
+                                  <div className="space-y-2">
+                                    <p className="text-[11px] uppercase tracking-[0.08em] text-[#9AA3B2] font-semibold">
+                                      Points by Round (Locked Weekly)
+                                    </p>
+                                    <div className="flex flex-wrap gap-2">
+                                      {breakdown.rounds.map((rb) => (
+                                        <div
+                                          key={rb.roundId}
+                                          className={`px-3 py-2 rounded-md border text-xs min-w-[110px] ${
+                                            rb.overBudget
+                                              ? 'border-[#FF6B00]/45 bg-[#FF6B00]/10 text-orange-200'
+                                              : 'border-white/10 bg-[#13161D] text-[#F5F7FA]'
+                                          }`}
+                                        >
+                                          <p className="text-[10px] uppercase tracking-[0.06em] text-[#9AA3B2]">
+                                            {rb.label} · {rb.circuit}
+                                          </p>
+                                          <p className="font-mono-num font-semibold mt-0.5">
+                                            {rb.missedBeforeJoin
+                                              ? '— (joined later)'
+                                              : rb.overBudget
+                                                ? '0 pts (over cap)'
+                                                : `${rb.earnedPoints} pts`}
+                                          </p>
+                                        </div>
+                                      ))}
+                                    </div>
+                                    <p className="text-[11px] text-[#9AA3B2]">
+                                      Current lineup cards below show each driver and constructor&apos;s season total for reference.
+                                    </p>
+                                  </div>
+                                )}
 
                                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                                   {entry.driverIds.map((dId) => {
@@ -1196,7 +1283,11 @@ export function FantasyPage({
               <ul className="space-y-3 text-sm text-[#C7CEDB] leading-relaxed">
                 <li>
                   <strong className="text-[#F5F7FA]">$100.0M Salary Cap:</strong>{' '}
-                  Select exactly 3 distinct drivers and 1 constructor within budget.
+                  Select exactly 3 distinct drivers and 1 constructor within budget. Squads entering a round over $100.0M (including after Market Mover price rises) earn 0 pts until brought back under budget.
+                </li>
+                <li>
+                  <strong className="text-[#F5F7FA]">Locked Round Points:</strong>{' '}
+                  Points update every race weekend. Changing your lineup keeps all points already earned from previous rounds and only applies from the next weekend.
                 </li>
                 <li>
                   <strong className="text-[#F5F7FA]">2× Captain Multiplier:</strong>{' '}

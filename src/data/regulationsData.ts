@@ -136,7 +136,7 @@ export const PENALTY_BANDS: PenaltyBand[] = [
     code: '10S',
     label: '10 Seconds',
     summary:
-      'Medium forcing off; pushing opponent off track, grass, gravel, or runoff; denial of space despite right; closing on legitimate overtaker; direction change in braking zone; dangerous blocking or crowding; dive-bomb with significant danger; avoidable minor/medium collision; late-braking, uncontrolled steering, acceleration, braking, rejoin, lapping, or restart contact; unsafe rejoin with obstruction/contact; opponent forced to evade; ignoring blue-flag equivalent; failure to return unlawfully gained position; track-limit advantage retained; shortcut time gain; dangerous/erratic driving; dangerous driving with damaged car.',
+      'Medium forcing off; pushing opponent off track, grass, gravel, or run-off; denial of space despite right; closing on legitimate overtaker; direction change in braking zone; dangerous blocking or crowding; dive-bomb with significant danger; avoidable minor/medium collision; late-braking, uncontrolled steering, acceleration, braking, rejoin, lapping, or restart contact; unsafe rejoin with obstruction/contact; opponent forced to evade; ignoring blue-flag equivalent; failure to return unlawfully gained position; track-limit advantage retained; shortcut time gain; dangerous/erratic driving; dangerous driving with damaged car.',
   },
   {
     code: '15S',
@@ -322,7 +322,7 @@ export const SPORTING_SECTIONS: SportingSection[] = [
     title: 'Forcing Off and Crowding',
     clauses: [
       { code: '6.1', title: 'Forcing Off', text: 'Occurs when an opponent has an established right to space, the responsible driver fails to leave space, and the opponent must leave the track or exceed track limits to avoid contact.' },
-      { code: '6.2', title: 'Deliberate Forcing Off', text: 'Intentionally placing a car to force an opponent onto grass, gravel, runoff, beyond track limits, into collision risk, or into substantial loss of speed.' },
+      { code: '6.2', title: 'Deliberate Forcing Off', text: 'Intentionally placing a car to force an opponent onto grass, gravel, run-off, beyond track limits, into collision risk, or into substantial loss of speed.' },
       { code: '6.3', title: 'Crowding', text: 'Failing to leave sufficient lateral space for an opponent with an established right to space at corner entry, apex, exit, or through a chicane.' },
       { code: '6.4', title: 'Denial of Space', text: 'A driver may not deliberately force an opponent outside track limits, onto an uncontrolled line, into collision risk, or into unnecessary evasive action.' },
     ],

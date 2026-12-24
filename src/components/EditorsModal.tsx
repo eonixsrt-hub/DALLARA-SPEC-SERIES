@@ -31,11 +31,11 @@ export function EditorsModal({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !saving && !removingUid) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [saving, removingUid, onClose]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -82,7 +82,7 @@ export function EditorsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="editors-modal-title"
-      onClick={onClose}
+      onClick={() => !saving && !removingUid && onClose()}
     >
       <div
         className="w-full max-w-lg bg-[#12141A] border border-white/12 rounded-md overflow-hidden shadow-2xl"
@@ -99,7 +99,7 @@ export function EditorsModal({
                 Editor Permissions
               </h2>
               <p className="text-xs text-[#9AA3B2] mt-1">
-                Editors can publish news articles, edit teams &amp; drivers, record race results, and manage bug reports.
+                Editors can update the opening page, publish news articles, edit teams &amp; drivers, record race results, and manage bug reports.
               </p>
             </div>
           </div>

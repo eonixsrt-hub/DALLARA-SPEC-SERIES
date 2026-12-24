@@ -4,6 +4,8 @@ import {
   ConstructorStanding,
   Driver,
   DriverStanding,
+  FANTASY_BUDGET,
+  FantasyRoundSnapshot,
   FantasyTeam,
   RaceResult,
   Team,
@@ -337,6 +339,295 @@ export function computeFantasySquadScore(
   }
   total += constructorFantasyPointsMap[squad.constructorId] ?? 0;
   return total;
+}
+
+export interface RoundFantasyPointsEntry {
+  roundId: string;
+  roundNumber: number;
+  driverPts: Record<string, number>;
+  constructorPts: Record<string, number>;
+}
+
+export interface FantasyRoundScoreBreakdown {
+  roundId: string;
+  roundNumber: number;
+  label: string;
+  circuit: string;
+  locked: boolean;
+  missedBeforeJoin: boolean;
+  costAtStart: number;
+  overBudget: boolean;
+  rawPoints: number;
+  earnedPoints: number;
+  driverIds: string[];
+  constructorId: string;
+  captainDriverId: string;
+}
+
+export interface FantasySquadBreakdown {
+  totalScore: number;
+  lockedScore: number;
+  lockedRoundCount: number;
+  currentCost: number;
+  isCurrentlyOverBudget: boolean;
+  rounds: FantasyRoundScoreBreakdown[];
+}
+
+export function getPublishedScoringResults(results: RaceResult[]): RaceResult[] {
+  return [...results]
+    .filter((r) => r.published && (r.raceOrder.length > 0 || r.sprintOrder.length > 0))
+    .sort((a, b) => a.roundNumber - b.roundNumber);
+}
+
+/**
+ * Preserves previously locked round snapshots and locks any newly published rounds
+ * using the manager's previous lineup (or an empty lineup if joining late after a round finished).
+ */
+export function buildLockedRoundLineups(
+  existingSquad: FantasyTeam | null,
+  results: RaceResult[]
+): FantasyRoundSnapshot[] {
+  const existingList: FantasyRoundSnapshot[] = Array.isArray(existingSquad?.roundLineups)
+    ? existingSquad!.roundLineups
+        .filter((s) => s && typeof s.roundId === 'string' && Array.isArray(s.driverIds))
+        .map((s) => ({
+          roundId: s.roundId,
+          driverIds: [...s.driverIds],
+          constructorId: s.constructorId || '',
+          captainDriverId: s.captainDriverId || '',
+        }))
+    : [];
+
+  const lockedIds = new Set(existingList.map((s) => s.roundId));
+  const published = getPublishedScoringResults(results);
+  const next = [...existingList];
+
+  for (const r of published) {
+    if (lockedIds.has(r.roundId)) continue;
+    if (existingSquad && existingSquad.driverIds.length === 3 && existingSquad.constructorId) {
+      const cap = existingSquad.driverIds.includes(existingSquad.captainDriverId)
+        ? existingSquad.captainDriverId
+        : existingSquad.driverIds[0];
+      next.push({
+        roundId: r.roundId,
+        driverIds: [...existingSquad.driverIds],
+        constructorId: existingSquad.constructorId,
+        captainDriverId: cap,
+      });
+    } else {
+      next.push({
+        roundId: r.roundId,
+        driverIds: [],
+        constructorId: '',
+        captainDriverId: '',
+      });
+    }
+    lockedIds.add(r.roundId);
+  }
+
+  return next.slice(0, 15);
+}
+
+export function computePerRoundFantasyPoints(
+  results: RaceResult[],
+  driversList: { id: string; teamId: string }[]
+): RoundFantasyPointsEntry[] {
+  const driverTeamMap = new Map(driversList.map((d) => [d.id, d.teamId]));
+  const published = getPublishedScoringResults(results);
+
+  return published.map((result) => {
+    const driverPts: Record<string, number> = {};
+    const constructorPts: Record<string, number> = {};
+
+    const addDriverPts = (dId: string, pts: number) => {
+      driverPts[dId] = (driverPts[dId] ?? 0) + pts;
+    };
+    const addTeamPts = (tId: string | undefined, pts: number) => {
+      if (!tId) return;
+      constructorPts[tId] = (constructorPts[tId] ?? 0) + pts;
+    };
+
+    if (result.poleDriverId && driverTeamMap.has(result.poleDriverId)) {
+      addDriverPts(result.poleDriverId, POLE_POINTS);
+      addTeamPts(driverTeamMap.get(result.poleDriverId), POLE_POINTS);
+    }
+
+    const uniqueSprintOrder = Array.from(new Set(result.sprintOrder));
+    uniqueSprintOrder.forEach((driverId, idx) => {
+      if (!driverTeamMap.has(driverId)) return;
+      const sprintPts = idx < SPRINT_POINTS.length ? SPRINT_POINTS[idx] : 0;
+      addDriverPts(driverId, sprintPts);
+      addTeamPts(driverTeamMap.get(driverId), sprintPts);
+    });
+
+    const uniqueRaceOrder = Array.from(new Set(result.raceOrder));
+    uniqueRaceOrder.forEach((driverId, idx) => {
+      if (!driverTeamMap.has(driverId)) return;
+      const racePts = idx < RACE_POINTS.length ? RACE_POINTS[idx] : 0;
+      const finishBonus = 1;
+      addDriverPts(driverId, racePts + finishBonus);
+      addTeamPts(driverTeamMap.get(driverId), racePts);
+    });
+
+    if (result.fastestLapDriverId && driverTeamMap.has(result.fastestLapDriverId)) {
+      addDriverPts(result.fastestLapDriverId, 2);
+      addTeamPts(driverTeamMap.get(result.fastestLapDriverId), 2);
+    }
+
+    return {
+      roundId: result.roundId,
+      roundNumber: result.roundNumber,
+      driverPts,
+      constructorPts,
+    };
+  });
+}
+
+function getPriceEnteringRound(
+  quote: DriverPriceQuote | undefined,
+  fallbackPrice: number,
+  roundNumber: number
+): number {
+  if (!quote || !quote.history || quote.history.length === 0) {
+    return roundToTenth(fallbackPrice);
+  }
+  let chosen = quote.history[0].price;
+  for (const h of quote.history) {
+    if (h.roundNumber < roundNumber) {
+      chosen = h.price;
+    }
+  }
+  return roundToTenth(chosen);
+}
+
+export function computeSquadCurrentCost(
+  driverIds: string[],
+  constructorId: string,
+  driversList: PriceableDriver[],
+  teamsList: PriceableTeam[],
+  driverPrices?: Record<string, DriverPriceQuote>,
+  teamPrices?: Record<string, DriverPriceQuote>
+): number {
+  let sum = 0;
+  for (const dId of driverIds) {
+    const drv = driversList.find((d) => d.id === dId);
+    sum += drv ? driverPrices?.[drv.id]?.currentPrice ?? drv.fantasyPrice : 0;
+  }
+  if (constructorId) {
+    const tm = teamsList.find((t) => t.id === constructorId);
+    sum += tm ? teamPrices?.[tm.id]?.currentPrice ?? tm.fantasyPrice : 0;
+  }
+  return roundToTenth(sum);
+}
+
+export function computeFantasySquadBreakdown(
+  squad: FantasyTeam,
+  results: RaceResult[],
+  driversList: PriceableDriver[],
+  teamsList: PriceableTeam[],
+  driverPrices?: Record<string, DriverPriceQuote>,
+  teamPrices?: Record<string, DriverPriceQuote>,
+  roundsList: RoundRef[] = []
+): FantasySquadBreakdown {
+  const perRound = computePerRoundFantasyPoints(results, driversList);
+  const roundRefMap = new Map(roundsList.map((r) => [r.id, r]));
+  const snapshotMap = new Map<string, FantasyRoundSnapshot>();
+  if (Array.isArray(squad.roundLineups)) {
+    for (const s of squad.roundLineups) {
+      if (s && typeof s.roundId === 'string') {
+        snapshotMap.set(s.roundId, s);
+      }
+    }
+  }
+
+  let totalScore = 0;
+  let lockedScore = 0;
+  let lockedRoundCount = 0;
+  const rounds: FantasyRoundScoreBreakdown[] = [];
+
+  for (const entry of perRound) {
+    const snapshot = snapshotMap.get(entry.roundId);
+    const activeDriverIds = snapshot ? snapshot.driverIds : squad.driverIds;
+    const activeConstructorId = snapshot ? snapshot.constructorId : squad.constructorId;
+    const activeCaptainId = snapshot ? snapshot.captainDriverId : squad.captainDriverId;
+    const missedBeforeJoin = activeDriverIds.length === 0 && !activeConstructorId;
+
+    let costAtStart = 0;
+    if (!missedBeforeJoin) {
+      for (const dId of activeDriverIds) {
+        const drv = driversList.find((d) => d.id === dId);
+        if (drv) {
+          costAtStart += getPriceEnteringRound(
+            driverPrices?.[drv.id],
+            drv.fantasyPrice,
+            entry.roundNumber
+          );
+        }
+      }
+      if (activeConstructorId) {
+        const tm = teamsList.find((t) => t.id === activeConstructorId);
+        if (tm) {
+          costAtStart += getPriceEnteringRound(
+            teamPrices?.[tm.id],
+            tm.fantasyPrice,
+            entry.roundNumber
+          );
+        }
+      }
+      costAtStart = roundToTenth(costAtStart);
+    }
+
+    const overBudget = !missedBeforeJoin && costAtStart > FANTASY_BUDGET + 0.001;
+
+    let rawPoints = 0;
+    if (!missedBeforeJoin) {
+      for (const dId of activeDriverIds) {
+        const base = entry.driverPts[dId] ?? 0;
+        rawPoints += dId === activeCaptainId ? base * 2 : base;
+      }
+      rawPoints += entry.constructorPts[activeConstructorId] ?? 0;
+    }
+
+    const earnedPoints = overBudget || missedBeforeJoin ? 0 : rawPoints;
+    totalScore += earnedPoints;
+    lockedScore += earnedPoints;
+    lockedRoundCount += 1;
+
+    const ref = roundRefMap.get(entry.roundId);
+    rounds.push({
+      roundId: entry.roundId,
+      roundNumber: entry.roundNumber,
+      label: `R${entry.roundNumber}`,
+      circuit: ref?.shortName || ref?.circuit || `Round ${entry.roundNumber}`,
+      locked: Boolean(snapshot),
+      missedBeforeJoin,
+      costAtStart,
+      overBudget,
+      rawPoints,
+      earnedPoints,
+      driverIds: [...activeDriverIds],
+      constructorId: activeConstructorId,
+      captainDriverId: activeCaptainId,
+    });
+  }
+
+  const currentCost = computeSquadCurrentCost(
+    squad.driverIds,
+    squad.constructorId,
+    driversList,
+    teamsList,
+    driverPrices,
+    teamPrices
+  );
+
+  return {
+    totalScore,
+    lockedScore,
+    lockedRoundCount,
+    currentCost,
+    isCurrentlyOverBudget: currentCost > FANTASY_BUDGET + 0.001,
+    rounds,
+  };
 }
 
 export function getNextRoundIndex(calendarDates: { dateISO: string; sprintDateISO?: string }[]): number {

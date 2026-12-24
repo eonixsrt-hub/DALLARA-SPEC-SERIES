@@ -1,6 +1,6 @@
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { Film, Image as ImageIcon, RotateCcw, Upload, X } from 'lucide-react';
-import { ChangeEvent, useEffect, useState } from 'react';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { LEAGUE_IMAGE_OPTIONS, LEAGUE_IMAGES } from '../data/leagueData';
 import { storage } from '../lib/firebase';
 import { ImageKey, WelcomeConfig } from '../types/league';
@@ -102,31 +102,35 @@ export function WelcomeEditorModal({
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const wasOpenRef = useRef(false);
+
   useEffect(() => {
-    if (!open) return;
-    setDraft({
-      heading: config.heading,
-      subheading: config.subheading,
-      description: config.description,
-      nextLabel: config.nextLabel,
-      mediaType: config.mediaType,
-      imageKey: config.imageKey,
-      imageUrl: config.imageUrl,
-      videoUrl: config.videoUrl,
-    });
-    setPendingVideoFile(null);
-    setPreviewVideoUrl('');
-    setError(null);
+    if (open && !wasOpenRef.current) {
+      setDraft({
+        heading: config.heading,
+        subheading: config.subheading,
+        description: config.description,
+        nextLabel: config.nextLabel,
+        mediaType: config.mediaType,
+        imageKey: config.imageKey,
+        imageUrl: config.imageUrl,
+        videoUrl: config.videoUrl,
+      });
+      setPendingVideoFile(null);
+      setPreviewVideoUrl('');
+      setError(null);
+    }
+    wasOpenRef.current = open;
   }, [open, config]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving && !resetting) onClose();
+      if (e.key === 'Escape' && !saving && !resetting && !processingPhoto) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, saving, resetting, onClose]);
+  }, [open, saving, resetting, processingPhoto, onClose]);
 
   useEffect(() => {
     return () => {
@@ -210,6 +214,9 @@ export function WelcomeEditorModal({
         if (pendingVideoFile.size <= MAX_INLINE_VIDEO_BYTES) {
           const rawDataUrl = await fileToDataUrl(pendingVideoFile);
           const base64Part = rawDataUrl.split(',')[1] || '';
+          if (!base64Part) {
+            throw new Error('Could not read video clip from your device. Please try another file.');
+          }
           finalVideoUrl = `data:${contentType};base64,${base64Part}`;
         } else {
           const videoRef = ref(storage, `welcomeMedia/welcome_${Date.now()}.${ext}`);
@@ -288,7 +295,7 @@ export function WelcomeEditorModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="welcome-editor-title"
-      onClick={() => !saving && !resetting && onClose()}
+      onClick={() => !saving && !resetting && !processingPhoto && onClose()}
     >
       <div
         className="w-full max-w-2xl bg-[#12141A] border border-white/15 rounded-md shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col"
@@ -309,7 +316,7 @@ export function WelcomeEditorModal({
           <button
             type="button"
             onClick={onClose}
-            disabled={saving || resetting}
+            disabled={saving || resetting || processingPhoto}
             aria-label="Close editor"
             className="p-1.5 text-[#9AA3B2] hover:text-white rounded-sm cursor-pointer disabled:opacity-40"
           >
@@ -322,6 +329,7 @@ export function WelcomeEditorModal({
           <div className="relative h-52 sm:h-56 w-full rounded-sm overflow-hidden border border-white/15 bg-[#0A0B0E]">
             {draft.mediaType === 'video' && activeVideoPreview ? (
               <video
+                key={activeVideoPreview}
                 src={activeVideoPreview}
                 poster={previewImageSrc}
                 autoPlay
@@ -639,7 +647,7 @@ export function WelcomeEditorModal({
             <button
               type="button"
               onClick={onClose}
-              disabled={saving || resetting}
+              disabled={saving || resetting || processingPhoto}
               className="px-4 py-2 bg-[#1A1D25] hover:bg-[#232936] border border-white/15 text-[#F5F7FA] text-xs font-semibold rounded-sm cursor-pointer disabled:opacity-40"
             >
               Cancel

@@ -205,6 +205,10 @@
         "publicLeaderboard": {
           "type": "boolean"
         },
+        "roundLineups": {
+          "type": "array",
+          "description": "Locked per-round lineup snapshots (max 15) preserving previous-round points when a manager updates their squad."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

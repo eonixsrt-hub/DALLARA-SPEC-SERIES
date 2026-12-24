@@ -211,7 +211,7 @@ export function RewardsSection({
       {/* Quick Overview Strip */}
       <ScrollReveal>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="border border-white/10 bg-[#12141A] rounded-sm p-5 sm:p-6 flex items-center justify-between gap-4">
+          <div className="border border-white/10 border-t-2 border-t-[#0077A8] bg-[#12141A] rounded-sm p-5 sm:p-6 flex items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="text-xs font-medium text-[#0077A8]">
                 Tractivvity Fastest Lap leader

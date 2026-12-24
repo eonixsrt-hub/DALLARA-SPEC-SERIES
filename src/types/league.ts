@@ -117,6 +117,13 @@ export interface RaceResult {
   updatedAt?: unknown;
 }
 
+export interface FantasyRoundSnapshot {
+  roundId: string;
+  driverIds: string[];
+  constructorId: string;
+  captainDriverId: string;
+}
+
 export interface FantasyTeam {
   ownerId: string;
   managerName: string;
@@ -125,6 +132,7 @@ export interface FantasyTeam {
   constructorId: string;
   captainDriverId: string;
   publicLeaderboard: boolean;
+  roundLineups?: FantasyRoundSnapshot[];
   createdAt?: unknown;
   updatedAt?: unknown;
 }

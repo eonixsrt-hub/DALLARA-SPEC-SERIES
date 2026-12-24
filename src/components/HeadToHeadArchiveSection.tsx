@@ -77,7 +77,10 @@ export function HeadToHeadSection({
   }, [initialDriverAId, drivers]);
 
   const driverA = drivers.find((d) => d.id === driverAId) || drivers[0];
-  const driverB = drivers.find((d) => d.id === driverBId) || drivers[1];
+  const driverB =
+    drivers.find((d) => d.id === driverBId && d.id !== driverA?.id) ||
+    drivers.find((d) => d.id !== driverA?.id) ||
+    drivers[1];
 
   const comparison = useMemo(() => {
     if (!driverA || !driverB) return null;
@@ -395,10 +398,26 @@ export function SeasonArchiveSection({
   const [yearLabel, setYearLabel] = useState(String(new Date().getFullYear()));
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+
+  const handleDeleteArchive = async (archiveId: string) => {
+    setFeedback(null);
+    setDeletingId(archiveId);
+    try {
+      await onDeleteArchive(archiveId);
+    } catch {
+      setFeedback({
+        type: 'error',
+        text: 'Could not delete the archived season right now. Confirm you are signed in as an editor.',
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const handleArchive = async () => {
     setFeedback(null);
@@ -532,7 +551,7 @@ export function SeasonArchiveSection({
           </div>
           <p className="text-xs text-[#9AA3B2]">
             Current snapshot leader: <strong className="text-[#F5F7FA]">{driverStandings[0]?.name || '—'}</strong> ({driverStandings[0]?.points ?? 0} pts) ·{' '}
-            <strong className="text-[#F5F7FA]">{constructorStandings[0]?.name || '—'}</strong> ({constructorStandings[0]?.points ?? 0} pts) across {roundsCompleted} classified rounds.
+            <strong className="text-[#F5F7FA]">{constructorStandings[0]?.name || '—'}</strong> ({constructorStandings[0]?.points ?? 0} pts) across {roundsCompleted} classified {roundsCompleted === 1 ? 'round' : 'rounds'}.
           </p>
           <div className="flex justify-end gap-2">
             <button
@@ -576,7 +595,7 @@ export function SeasonArchiveSection({
               <div className="px-5 sm:px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs text-[#FF6B00] font-semibold uppercase tracking-[0.08em]">
-                    {arch.yearLabel} · {arch.roundsCompleted} Rounds
+                    {arch.yearLabel} · {arch.roundsCompleted} {arch.roundsCompleted === 1 ? 'Round' : 'Rounds'}
                   </p>
                   <h4 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA]">
                     {arch.seasonLabel}
@@ -585,9 +604,10 @@ export function SeasonArchiveSection({
                 {isAdmin && (
                   <button
                     type="button"
-                    onClick={() => onDeleteArchive(arch.id)}
+                    disabled={deletingId === arch.id}
+                    onClick={() => handleDeleteArchive(arch.id)}
                     aria-label={`Delete ${arch.seasonLabel} archive`}
-                    className="p-2 text-[#9AA3B2] hover:text-[#FF6B00] cursor-pointer"
+                    className="p-2 text-[#9AA3B2] hover:text-[#FF6B00] disabled:opacity-40 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

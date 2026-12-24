@@ -74,11 +74,11 @@ export function D2RaceResultModal({
   useEffect(() => {
     if (!round) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !saving) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [round, onClose]);
+  }, [round, saving, onClose]);
 
   if (!round) return null;
 
@@ -134,7 +134,7 @@ export function D2RaceResultModal({
   return (
     <div
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}
+      onClick={() => !saving && onClose()}
       role="dialog"
       aria-modal="true"
       aria-labelledby="d2-round-modal-title"

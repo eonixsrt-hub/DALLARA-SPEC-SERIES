@@ -58,11 +58,12 @@ export function DriverOfTheDayBox({
   useEffect(() => {
     if (myVote?.driverId) {
       setSelectedDriverId(myVote.driverId);
-    } else if (!drivers.some((d) => d.id === selectedDriverId)) {
-      setSelectedDriverId(drivers[0]?.id || '');
+    } else {
+      setSelectedDriverId((prev) =>
+        drivers.some((d) => d.id === prev) ? prev : drivers[0]?.id || ''
+      );
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myVote?.driverId, roundId, tier]);
+  }, [myVote?.driverId, roundId, tier, drivers]);
 
   const tally = useMemo(() => {
     const counts = new Map<string, number>();
