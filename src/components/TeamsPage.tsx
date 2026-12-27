@@ -29,7 +29,7 @@ interface TeamsPageProps {
   teams?: Team[];
   drivers?: Driver[];
   isAdmin?: boolean;
-  onOpenTeamEditor?: () => void;
+  onOpenTeamEditor?: (target?: { section: 'teams' | 'drivers'; id: string }) => void;
   driverStandings: DriverStanding[];
   constructorStandings: ConstructorStanding[];
   activeTab: TeamsViewTab;
@@ -200,7 +200,7 @@ export function TeamsPage({
             {isAdmin && onOpenTeamEditor && (
               <button
                 type="button"
-                onClick={onOpenTeamEditor}
+                onClick={() => onOpenTeamEditor()}
                 className="px-3.5 py-2.5 bg-[#161820] hover:bg-[#1E222D] border border-[#FF6B00]/60 text-[#F5F7FA] font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Pencil className="w-3.5 h-3.5 text-[#FF6B00]" />
@@ -265,9 +265,22 @@ export function TeamsPage({
                             </p>
                           </div>
                         </div>
-                        <span className="font-display-italic text-2xl font-mono-num text-[#F5F7FA] shrink-0">
-                          {stats?.points ?? 0} PTS
-                        </span>
+                        <div className="flex flex-col items-end gap-2 shrink-0">
+                          <span className="font-display-italic text-2xl font-mono-num text-[#F5F7FA]">
+                            {stats?.points ?? 0} PTS
+                          </span>
+                          {isAdmin && onOpenTeamEditor && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenTeamEditor({ section: 'teams', id: team.id })}
+                              aria-label={`Edit ${team.name}`}
+                              className="px-2.5 py-1 bg-[#0A0B0E] hover:bg-[#1A1E27] border border-white/15 hover:border-[#FF6B00]/60 text-[11px] font-semibold text-[#D1D7E0] hover:text-white rounded-sm inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <Pencil className="w-3 h-3 text-[#FF6B00]" />
+                              Edit
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <p className="text-sm text-[#B6BDC9] mt-4 leading-relaxed">
@@ -312,9 +325,22 @@ export function TeamsPage({
                                 </p>
                               </div>
                             </div>
-                            <span className="font-mono-num text-xs text-[#D1D7E0] shrink-0 pl-3">
-                              {dStat?.points ?? 0} PTS
-                            </span>
+                            <div className="flex items-center gap-2 shrink-0 pl-3">
+                              <span className="font-mono-num text-xs text-[#D1D7E0]">
+                                {dStat?.points ?? 0} PTS
+                              </span>
+                              {isAdmin && onOpenTeamEditor && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenTeamEditor({ section: 'drivers', id: driver.id })}
+                                  aria-label={`Edit ${driver.name}`}
+                                  className="px-2 py-1 bg-[#12141A] hover:bg-[#1E222D] border border-white/12 hover:border-[#FF6B00]/60 text-[11px] font-semibold text-[#D1D7E0] hover:text-white rounded-sm inline-flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  <Pencil className="w-3 h-3 text-[#FF6B00]" />
+                                  Edit
+                                </button>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
@@ -517,20 +543,33 @@ export function TeamsPage({
                               </p>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => onToggleFollow(driver.id)}
-                            aria-label={followed ? `Unfollow ${driver.name}` : `Follow ${driver.name}`}
-                            aria-pressed={followed}
-                            className={`px-2.5 py-1.5 rounded-sm border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer ${
-                              followed
-                                ? 'bg-[#FF6B00]/15 border-[#FF6B00] text-[#FF6B00]'
-                                : 'bg-[#0A0B0E] border-white/12 text-[#9AA3B2] hover:text-[#F5F7FA]'
-                            }`}
-                          >
-                            <Star className={`w-3.5 h-3.5 ${followed ? 'fill-[#FF6B00]' : ''}`} />
-                            {followed ? 'Following' : 'Follow'}
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {isAdmin && onOpenTeamEditor && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenTeamEditor({ section: 'drivers', id: driver.id })}
+                                aria-label={`Edit ${driver.name}`}
+                                className="px-2 py-1.5 rounded-sm border border-white/12 hover:border-[#FF6B00]/60 bg-[#0A0B0E] hover:bg-[#1A1E27] text-[11px] font-semibold text-[#D1D7E0] hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3 text-[#FF6B00]" />
+                                Edit
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onToggleFollow(driver.id)}
+                              aria-label={followed ? `Unfollow ${driver.name}` : `Follow ${driver.name}`}
+                              aria-pressed={followed}
+                              className={`px-2.5 py-1.5 rounded-sm border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer ${
+                                followed
+                                  ? 'bg-[#FF6B00]/15 border-[#FF6B00] text-[#FF6B00]'
+                                  : 'bg-[#0A0B0E] border-white/12 text-[#9AA3B2] hover:text-[#F5F7FA]'
+                              }`}
+                            >
+                              <Star className={`w-3.5 h-3.5 ${followed ? 'fill-[#FF6B00]' : ''}`} />
+                              {followed ? 'Following' : 'Follow'}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>

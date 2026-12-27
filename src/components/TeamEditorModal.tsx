@@ -82,6 +82,7 @@ export type SaveDriverInput = Omit<LeagueDriverOverride, 'updatedBy' | 'createdA
 interface TeamEditorModalProps {
   open: boolean;
   initialTier: TierMode;
+  initialTarget?: { section: 'teams' | 'drivers'; id: string } | null;
   d1Teams: Team[];
   d1Drivers: Driver[];
   d2Teams: D2Team[];
@@ -131,6 +132,7 @@ const DEFAULT_DRIVER_FORM = {
 export function TeamEditorModal({
   open,
   initialTier,
+  initialTarget = null,
   d1Teams,
   d1Drivers,
   d2Teams,
@@ -144,6 +146,7 @@ export function TeamEditorModal({
   onDeleteDriverOverride,
 }: TeamEditorModalProps) {
   const logoFileRef = useRef<HTMLInputElement | null>(null);
+  const wasOpenRef = useRef(false);
   const [tier, setTier] = useState<TierMode>(initialTier);
   const [section, setSection] = useState<'teams' | 'drivers'>('teams');
   const [teamForm, setTeamForm] = useState<typeof DEFAULT_TEAM_FORM | null>(null);
@@ -155,15 +158,74 @@ export function TeamEditorModal({
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
-    if (open) {
-      setTier(initialTier);
-      setTeamForm(null);
-      setDriverForm(null);
-      setDriverTeamFilter('all');
-      setConfirmRemoveId(null);
-      setFeedback(null);
+    const opening = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!opening) return;
+
+    const targetTier = initialTier;
+    const isD1 = targetTier === 'd1';
+    const teamsList = isD1 ? d1Teams : d2Teams;
+    const driversList = isD1 ? d1Drivers : d2Drivers;
+    const builtInTeams = new Set((isD1 ? TEAMS : D2_TEAMS).map((t) => t.id));
+    const builtInDrivers = new Set((isD1 ? DRIVERS : D2_DRIVERS).map((d) => d.id));
+
+    setTier(targetTier);
+    setDriverTeamFilter('all');
+    setConfirmRemoveId(null);
+    setFeedback(null);
+    setTeamForm(null);
+    setDriverForm(null);
+
+    if (initialTarget?.section === 'teams') {
+      const team = teamsList.find((t) => t.id === initialTarget.id);
+      setSection('teams');
+      if (team) {
+        const d1t = team as Team;
+        const d2t = team as D2Team;
+        setTeamForm({
+          teamId: team.id,
+          isNew: false,
+          isBuiltIn: builtInTeams.has(team.id),
+          name: team.name,
+          shortName: team.shortName,
+          primaryColor: HEX_RE.test(team.primaryColor) ? team.primaryColor : '#FF6B00',
+          secondaryColor: HEX_RE.test(team.secondaryColor) ? team.secondaryColor : '#FFFFFF',
+          tertiaryColor:
+            isD1 && d1t.tertiaryColor && HEX_RE.test(d1t.tertiaryColor) ? d1t.tertiaryColor : '',
+          colorLabels: isD1 ? d1t.colorLabels || '' : '',
+          engineSpec: isD1 ? d1t.engineSpec || '' : '',
+          base: isD1 ? d1t.base || '' : '',
+          teamType: !isD1 ? d2t.type : 'Independent Team',
+          description: isD1 ? d1t.description || '' : '',
+          logoUrl: team.logoUrl || '',
+          fantasyPrice: String(team.fantasyPrice),
+        });
+      }
+    } else if (initialTarget?.section === 'drivers') {
+      const driver = driversList.find((d) => d.id === initialTarget.id);
+      setSection('drivers');
+      if (driver) {
+        const d1d = driver as Driver;
+        const d2d = driver as D2Driver;
+        setDriverForm({
+          driverId: driver.id,
+          isNew: false,
+          isBuiltIn: builtInDrivers.has(driver.id),
+          teamId: driver.teamId,
+          name: driver.name,
+          shortCode: isD1 ? d1d.shortCode || '' : '',
+          number: driver.number || '',
+          role: driver.role,
+          fantasyPrice: String(driver.fantasyPrice),
+          nationality: isD1 ? d1d.nationality || '' : '',
+          chassis: isD1 ? d1d.chassis || 'Dallara SF23' : 'Dallara SF23',
+          academyAffiliation: !isD1 ? d2d.academyAffiliation || '' : '',
+        });
+      }
+    } else {
+      setSection('teams');
     }
-  }, [open, initialTier]);
+  }, [open, initialTier, initialTarget, d1Teams, d1Drivers, d2Teams, d2Drivers]);
 
   useEffect(() => {
     if (!open) return;
@@ -699,14 +761,20 @@ export function TeamEditorModal({
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
                   <div className="sm:col-span-3 flex items-center gap-3">
                     <div
+                      data-keep-dark
                       className="w-16 h-16 rounded-sm border border-white/15 overflow-hidden shrink-0 flex items-center justify-center font-display italic font-bold text-sm text-white"
-                      style={{ backgroundColor: teamForm.primaryColor }}
+                      style={{
+                        backgroundColor:
+                          teamForm.logoUrl && isValidLogoUrl(teamForm.logoUrl)
+                            ? '#0A0B0E'
+                            : teamForm.primaryColor,
+                      }}
                     >
                       {teamForm.logoUrl && isValidLogoUrl(teamForm.logoUrl) ? (
                         <img
                           src={teamForm.logoUrl}
                           alt="Team logo preview"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-contain p-0.5"
                         />
                       ) : (
                         teamForm.shortName.slice(0, 4) || 'LOGO'
@@ -729,7 +797,7 @@ export function TeamEditorModal({
                         className="px-3.5 py-2 bg-[#1A1E27] hover:bg-[#232936] border border-white/15 text-xs font-semibold text-[#F5F7FA] rounded-sm inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <Upload className="w-3.5 h-3.5 text-[#FF6B00]" />
-                        {logoUploading ? 'Preparing…' : 'Upload Logo'}
+                        {logoUploading ? 'Preparing…' : 'Upload from Photos'}
                       </button>
                       {teamForm.logoUrl && (
                         <button
@@ -742,6 +810,9 @@ export function TeamEditorModal({
                         </button>
                       )}
                     </div>
+                    <p className="text-[11px] text-[#9AA3B2]">
+                      Pick an image from your photos or files to replace the team logo.
+                    </p>
                     <input
                       type="text"
                       maxLength={500}

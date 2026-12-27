@@ -110,10 +110,10 @@ export function D2RaceResultModal({
         roundId: round.id,
         roundNumber: round.roundNumber,
         published,
-        poleDriverId,
-        fastestLapDriverId,
-        fastestLapTime: fastestLapTime.trim(),
-        raceOrder,
+        poleDriverId: poleDriverId.slice(0, 64),
+        fastestLapDriverId: fastestLapDriverId.slice(0, 64),
+        fastestLapTime: fastestLapTime.trim().slice(0, 24),
+        raceOrder: raceOrder.slice(0, 20),
         sprintOrder: [],
       });
       setStatusMsg({

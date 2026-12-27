@@ -122,6 +122,7 @@ export function FantasyPage({
   } | null>(null);
 
   const hydratedKeyRef = useRef<string>('');
+  const prevUidRef = useRef<string>(user?.uid || '');
   const squadIdentityKey = mySquad
     ? `${rosterLoaded ? 'r' : 'w'}|${user?.uid || ''}|${mySquad.ownerId}|${mySquad.teamName}|${mySquad.managerName}|${mySquad.driverIds.join(',')}|${mySquad.constructorId}|${mySquad.captainDriverId}|${mySquad.publicLeaderboard ? '1' : '0'}|${mySquad.roundLineups?.length ?? 0}`
     : `${rosterLoaded ? 'r' : 'w'}|${user?.uid || ''}|none`;
@@ -129,6 +130,11 @@ export function FantasyPage({
   useEffect(() => {
     if (hydratedKeyRef.current === squadIdentityKey) return;
     hydratedKeyRef.current = squadIdentityKey;
+
+    const currentUid = user?.uid || '';
+    const wasGuestSigningIn = !prevUidRef.current && Boolean(currentUid);
+    const sameNoSquadUser = prevUidRef.current === currentUid && !mySquad;
+    prevUidRef.current = currentUid;
 
     if (mySquad) {
       const validDrivers = rosterLoaded
@@ -162,6 +168,10 @@ export function FantasyPage({
             }
           : null
       );
+    } else if (wasGuestSigningIn || sameNoSquadUser) {
+      if (wasGuestSigningIn && user?.displayName) {
+        setManagerName((prev) => (prev.trim() ? prev : user.displayName!.slice(0, 32)));
+      }
     } else {
       setTeamName('');
       setManagerName(user?.displayName?.slice(0, 32) || '');
@@ -180,14 +190,19 @@ export function FantasyPage({
     if (!rosterLoaded) return;
     setSelectedDrivers((prev) => {
       const next = prev.filter((id) => drivers.some((d) => d.id === id));
-      if (next.length === prev.length) return prev;
-      setCaptainId((cap) => (next.includes(cap) ? cap : next[0] || ''));
-      return next;
+      return next.length === prev.length ? prev : next;
     });
     setSelectedConstructor((prev) =>
       prev && !teams.some((t) => t.id === prev) ? '' : prev
     );
   }, [drivers, teams, rosterLoaded]);
+
+  useEffect(() => {
+    setCaptainId((cap) => {
+      if (selectedDrivers.length === 0) return cap ? '' : cap;
+      return selectedDrivers.includes(cap) ? cap : selectedDrivers[0];
+    });
+  }, [selectedDrivers]);
 
   const totalCost = useMemo(() => {
     let sum = 0;
@@ -397,9 +412,10 @@ export function FantasyPage({
       setFeedback({
         type: 'error',
         text:
-          err instanceof Error && err.message.includes('over the')
+          err instanceof Error &&
+          (err.message.includes('over the') || err.message.includes('verified'))
             ? err.message
-            : 'Could not save your lineup. Please verify you are signed in with a verified email.',
+            : 'Could not save your lineup. Please make sure you are signed in with a verified Google account email.',
       });
     } finally {
       setSaving(false);

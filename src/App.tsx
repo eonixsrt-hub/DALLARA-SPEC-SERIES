@@ -13,6 +13,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
+import { AlertTriangle, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArticleComposerModal,
@@ -61,6 +62,7 @@ import { useUserSettings } from './hooks/useUserSettings';
 import {
   auth,
   db,
+  getSignInErrorMessage,
   handleFirestoreError,
   OperationType,
   signInWithGoogle,
@@ -172,6 +174,9 @@ function AppInner() {
   const [isDelegatedAdmin, setIsDelegatedAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
 
+  const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [dismissedUnverified, setDismissedUnverified] = useState(false);
   const [cloudNews, setCloudNews] = useState<NewsArticle[]>([]);
   const [raceResults, setRaceResults] = useState<RaceResult[]>([]);
   const [leaderboard, setLeaderboard] = useState<FantasyTeam[]>([]);
@@ -224,6 +229,10 @@ function AppInner() {
   const [editorsOpen, setEditorsOpen] = useState(false);
   const [teamEditorOpen, setTeamEditorOpen] = useState(false);
   const [teamEditorTier, setTeamEditorTier] = useState<TierMode>('d1');
+  const [teamEditorTarget, setTeamEditorTarget] = useState<{
+    section: 'teams' | 'drivers';
+    id: string;
+  } | null>(null);
   const [editors, setEditors] = useState<EditorEntry[]>([]);
   const [editorsLoading, setEditorsLoading] = useState(false);
   const [pendingTeamFilter, setPendingTeamFilter] = useState<string | null>(
@@ -310,10 +319,22 @@ function AppInner() {
   // Startup connectivity check + auth listener
   useEffect(() => {
     testConnection();
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setAuthReady(true);
-    });
+    const unsub = onAuthStateChanged(
+      auth,
+      (u) => {
+        setUser(u);
+        setAuthReady(true);
+        if (u) {
+          setAuthError(null);
+          if (u.emailVerified) setDismissedUnverified(false);
+        }
+      },
+      (error) => {
+        console.error('Auth listener error:', error);
+        setAuthReady(true);
+        setAuthError(getSignInErrorMessage(error));
+      }
+    );
     return unsub;
   }, []);
 
@@ -534,9 +555,19 @@ function AppInner() {
 
   useEffect(() => {
     if (!authReady) return;
-    loadPublicData().catch(() => {
-      // Errors already logged cleanly inside loadPublicData; keep UI resilient
-    });
+    const run = () => {
+      loadPublicData().catch(() => {
+        // Errors already logged cleanly inside loadPublicData; keep UI resilient
+      });
+    };
+    run();
+    const handleOnline = () => {
+      run();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+    };
   }, [authReady, loadPublicData]);
 
   // Load signed-in user's own DSS1 and DSS2 Fantasy squads (even if private)
@@ -687,28 +718,29 @@ function AppInner() {
   );
 
   const handleSignIn = async () => {
+    if (signingIn) return;
+    setAuthError(null);
+    setSigningIn(true);
     try {
       await signInWithGoogle();
     } catch (error) {
-      const code =
-        typeof error === 'object' && error !== null && 'code' in error
-          ? String((error as { code: unknown }).code)
-          : '';
-      if (
-        code === 'auth/popup-closed-by-user' ||
-        code === 'auth/cancelled-popup-request'
-      ) {
-        return;
+      const message = getSignInErrorMessage(error);
+      if (message) {
+        console.error('Sign in failed:', error);
+        setAuthError(message);
       }
-      console.error('Sign in failed:', error);
+    } finally {
+      setSigningIn(false);
     }
   };
 
   const handleSignOut = async () => {
     try {
+      setAuthError(null);
       await signOutUser();
     } catch (error) {
       console.error('Sign out failed:', error);
+      setAuthError('Could not sign out right now. Please try again.');
     }
   };
 
@@ -721,6 +753,11 @@ function AppInner() {
     publicLeaderboard: boolean;
   }) => {
     if (!user) return;
+    if (!user.emailVerified) {
+      throw new Error(
+        'Please sign in with a verified Google account email to save your Fantasy lineup.'
+      );
+    }
     const cost = computeSquadCurrentCost(
       data.driverIds,
       data.constructorId,
@@ -790,6 +827,11 @@ function AppInner() {
 
   const handleDeleteSquad = async () => {
     if (!user) return;
+    if (!user.emailVerified) {
+      throw new Error(
+        'Please sign in with a verified Google account email to delete your Fantasy lineup.'
+      );
+    }
     const path = `fantasyTeams/${user.uid}`;
     try {
       await deleteDoc(doc(db, 'fantasyTeams', user.uid));
@@ -880,6 +922,11 @@ function AppInner() {
     publicLeaderboard: boolean;
   }) => {
     if (!user) return;
+    if (!user.emailVerified) {
+      throw new Error(
+        'Please sign in with a verified Google account email to save your DSS2 Fantasy lineup.'
+      );
+    }
     const cost = computeSquadCurrentCost(
       data.driverIds,
       data.constructorId,
@@ -949,6 +996,11 @@ function AppInner() {
 
   const handleDeleteD2Squad = async () => {
     if (!user) return;
+    if (!user.emailVerified) {
+      throw new Error(
+        'Please sign in with a verified Google account email to delete your DSS2 Fantasy lineup.'
+      );
+    }
     const path = `d2FantasyTeams/${user.uid}`;
     try {
       await deleteDoc(doc(db, 'd2FantasyTeams', user.uid));
@@ -1140,9 +1192,13 @@ function AppInner() {
   };
 
   const handleOpenTeamEditor = useCallback(
-    (targetTier?: TierMode) => {
+    (
+      targetTier?: TierMode,
+      target?: { section: 'teams' | 'drivers'; id: string } | null
+    ) => {
       if (!isAdmin) return;
       setTeamEditorTier(targetTier ?? tier);
+      setTeamEditorTarget(target ?? null);
       setTeamEditorOpen(true);
     },
     [isAdmin, tier]
@@ -1763,10 +1819,67 @@ function AppInner() {
         onOpenEditors={handleOpenEditors}
         onOpenTeamEditor={() => handleOpenTeamEditor(tier)}
         onSignIn={handleSignIn}
+        signingIn={signingIn}
         onSignOut={handleSignOut}
         onSecretPitWall={() => setPitWallOpen(true)}
         onSecretCodebreaker={() => setConfettiSignal((n) => n + 1)}
       />
+
+      {authError && (
+        <div
+          role="alert"
+          className="bg-[#1C1410] border-b border-[#FF6B00]/45 px-4 py-3"
+        >
+          <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+            <div className="flex items-start gap-2.5 text-[#F5F7FA] min-w-0 flex-1">
+              <AlertTriangle className="w-4 h-4 text-[#FF6B00] shrink-0 mt-0.5" />
+              <span className="leading-snug">{authError}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={handleSignIn}
+                className="px-3 py-1.5 bg-[#FF6B00] hover:bg-[#E05E00] disabled:opacity-60 text-white font-display italic font-bold text-xs tracking-[0.06em] uppercase rounded-sm cursor-pointer transition-colors"
+              >
+                {signingIn ? 'Signing in…' : 'Try Again'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthError(null)}
+                aria-label="Dismiss sign-in message"
+                className="p-1.5 text-[#9AA3B2] hover:text-white rounded-sm cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {user && !user.emailVerified && !dismissedUnverified && !authError && (
+        <div
+          role="status"
+          className="bg-[#171610] border-b border-amber-400/35 px-4 py-2.5"
+        >
+          <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-3 text-xs text-amber-100">
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+              <span>
+                Your Google account email is not verified yet. Verify your email or switch to a verified Google account to save Fantasy squads, vote for Driver of the Day, or submit bug reports.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDismissedUnverified(true)}
+              aria-label="Dismiss verification notice"
+              className="p-1 text-amber-200/80 hover:text-white rounded-sm shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="flex-1">
         {tier === 'd2' &&
@@ -1781,7 +1894,7 @@ function AppInner() {
             d2Teams={d2Roster.teams}
             d2Drivers={d2Roster.drivers}
             rosterLoaded={rosterLoaded}
-            onOpenTeamEditor={() => handleOpenTeamEditor('d2')}
+            onOpenTeamEditor={(target) => handleOpenTeamEditor('d2', target)}
             user={user}
             isAdmin={isAdmin}
             d2Results={d2RaceResults}
@@ -1875,7 +1988,7 @@ function AppInner() {
                 teams={d1Roster.teams}
                 drivers={d1Roster.drivers}
                 isAdmin={isAdmin}
-                onOpenTeamEditor={() => handleOpenTeamEditor('d1')}
+                onOpenTeamEditor={(target) => handleOpenTeamEditor('d1', target)}
                 driverStandings={standings.driverStandings}
                 constructorStandings={standings.constructorStandings}
                 activeTab={teamsRouteTab}
@@ -2052,13 +2165,17 @@ function AppInner() {
         <TeamEditorModal
           open={teamEditorOpen}
           initialTier={teamEditorTier}
+          initialTarget={teamEditorTarget}
           d1Teams={d1Roster.teams}
           d1Drivers={d1Roster.drivers}
           d2Teams={d2Roster.teams}
           d2Drivers={d2Roster.drivers}
           teamOverrides={teamOverrides}
           driverOverrides={driverOverrides}
-          onClose={() => setTeamEditorOpen(false)}
+          onClose={() => {
+            setTeamEditorOpen(false);
+            setTeamEditorTarget(null);
+          }}
           onSaveTeam={handleSaveTeamOverride}
           onDeleteTeamOverride={handleDeleteTeamOverride}
           onSaveDriver={handleSaveDriverOverride}

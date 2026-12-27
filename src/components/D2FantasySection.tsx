@@ -57,7 +57,7 @@ type FantasyTab = 'builder' | 'leaderboard' | 'rules';
 function D2Badge({ team }: { team: D2Team }) {
   if (team.logoUrl) {
     const isWhiteBg = team.id === 'brawn-egp' || team.id === 'lynix-gp';
-    const isContain = isWhiteBg || team.id === 'palith';
+    const isContain = isWhiteBg || team.id === 'palith' || team.id === 'crosscourt';
     return (
       <div
         className={`w-8 h-8 rounded-sm border border-white/15 overflow-hidden shrink-0 ${
@@ -144,6 +144,7 @@ export function D2FantasySection({
   } | null>(null);
 
   const hydratedKeyRef = useRef<string>('');
+  const prevUidRef = useRef<string>(user?.uid || '');
   const squadIdentityKey = mySquad
     ? `${rosterLoaded ? 'r' : 'w'}|${user?.uid || ''}|${mySquad.ownerId}|${mySquad.teamName}|${mySquad.managerName}|${mySquad.driverIds.join(',')}|${mySquad.constructorId}|${mySquad.captainDriverId}|${mySquad.publicLeaderboard ? '1' : '0'}|${mySquad.roundLineups?.length ?? 0}`
     : `${rosterLoaded ? 'r' : 'w'}|${user?.uid || ''}|none`;
@@ -151,6 +152,11 @@ export function D2FantasySection({
   useEffect(() => {
     if (hydratedKeyRef.current === squadIdentityKey) return;
     hydratedKeyRef.current = squadIdentityKey;
+
+    const currentUid = user?.uid || '';
+    const wasGuestSigningIn = !prevUidRef.current && Boolean(currentUid);
+    const sameNoSquadUser = prevUidRef.current === currentUid && !mySquad;
+    prevUidRef.current = currentUid;
 
     if (mySquad) {
       const validDrivers = rosterLoaded
@@ -184,6 +190,10 @@ export function D2FantasySection({
             }
           : null
       );
+    } else if (wasGuestSigningIn || sameNoSquadUser) {
+      if (wasGuestSigningIn && user?.displayName) {
+        setManagerName((prev) => (prev.trim() ? prev : user.displayName!.slice(0, 32)));
+      }
     } else {
       setTeamName('');
       setManagerName(user?.displayName?.slice(0, 32) || '');
@@ -201,14 +211,19 @@ export function D2FantasySection({
     if (!rosterLoaded) return;
     setSelectedDrivers((prev) => {
       const next = prev.filter((id) => d2Drivers.some((d) => d.id === id));
-      if (next.length === prev.length) return prev;
-      setCaptainId((cap) => (next.includes(cap) ? cap : next[0] || ''));
-      return next;
+      return next.length === prev.length ? prev : next;
     });
     setSelectedConstructor((prev) =>
       prev && !d2Teams.some((t) => t.id === prev) ? '' : prev
     );
   }, [d2Drivers, d2Teams, rosterLoaded]);
+
+  useEffect(() => {
+    setCaptainId((cap) => {
+      if (selectedDrivers.length === 0) return cap ? '' : cap;
+      return selectedDrivers.includes(cap) ? cap : selectedDrivers[0];
+    });
+  }, [selectedDrivers]);
 
   const totalCost = useMemo(() => {
     let sum = 0;
@@ -418,9 +433,10 @@ export function D2FantasySection({
       setFeedback({
         type: 'error',
         text:
-          err instanceof Error && err.message.includes('over the')
+          err instanceof Error &&
+          (err.message.includes('over the') || err.message.includes('verified'))
             ? err.message
-            : 'Could not save your DSS2 lineup. Please make sure you are signed in with a verified email.',
+            : 'Could not save your DSS2 lineup. Please make sure you are signed in with a verified Google account email.',
       });
     } finally {
       setSaving(false);

@@ -159,10 +159,10 @@ export function BugReportPage({
       );
       return;
     }
-    if (!reporterEditedRef.current && !reporterName.trim() && defaultReporterName) {
-      setReporterName(defaultReporterName.slice(0, 40));
+    if (!reporterEditedRef.current && defaultReporterName) {
+      setReporterName((prev) => (prev.trim() ? prev : defaultReporterName.slice(0, 40)));
     }
-  }, [user?.uid, user?.displayName, defaultReporterName, reporterName]);
+  }, [user?.uid, user?.displayName, defaultReporterName]);
 
   const sortedReports = useMemo(() => {
     const filtered =

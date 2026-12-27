@@ -8,7 +8,7 @@ const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const RELOAD_COOLDOWN_MS = 15_000;
 const RELOAD_TS_KEY = 'dss-pwa-last-reload-ts';
 
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   try {
     const hadController = Boolean(navigator.serviceWorker.controller);
     let isReloading = false;

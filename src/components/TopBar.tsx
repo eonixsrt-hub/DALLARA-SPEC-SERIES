@@ -32,6 +32,7 @@ interface TopBarProps {
   onOpenEditors: () => void;
   onOpenTeamEditor?: () => void;
   onSignIn: () => void;
+  signingIn?: boolean;
   onSignOut: () => void;
   onSecretPitWall?: () => void;
   onSecretCodebreaker?: () => void;
@@ -66,6 +67,7 @@ export function TopBar({
   onOpenEditors,
   onOpenTeamEditor,
   onSignIn,
+  signingIn = false,
   onSignOut,
   onSecretPitWall,
   onSecretCodebreaker,
@@ -408,10 +410,11 @@ export function TopBar({
           ) : (
             <button
               type="button"
+              disabled={signingIn}
               onClick={onSignIn}
-              className="px-3 py-1.5 font-display italic font-bold text-sm tracking-[0.06em] uppercase text-[#F5F7FA] hover:text-[#FF6B00] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-1.5 font-display italic font-bold text-sm tracking-[0.06em] uppercase text-[#F5F7FA] hover:text-[#FF6B00] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {t(language, 'nav.signIn')}
+              {signingIn ? 'SIGNING IN…' : t(language, 'nav.signIn')}
             </button>
           )}
 
@@ -514,6 +517,19 @@ export function TopBar({
               }
             )}
           </div>
+          {!user && (
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onSignIn();
+              }}
+              className="w-full py-2.5 bg-[#FF6B00] hover:bg-[#E05E00] disabled:opacity-60 text-white font-display italic font-bold text-sm tracking-[0.06em] uppercase rounded-sm transition-colors cursor-pointer"
+            >
+              {signingIn ? 'SIGNING IN…' : 'Sign in with Google'}
+            </button>
+          )}
           <div className="pt-1">
             <PWAInstallButton />
           </div>

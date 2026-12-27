@@ -59,7 +59,9 @@
       { "name": "PALITH", "drivers": ["KAMI (#19)", "K. SZYMCZAK (#68)"] },
       { "name": "BRAWN EGP", "drivers": ["VINNIE (#12)", "ASHACKELL (#5)"] },
       { "name": "LYNIX GP", "drivers": ["SALETTI (#14)", "MAURIXX (#41)"] },
-      { "name": "TEAM VRA", "drivers": ["MONTY (#36)", "KOLOSGAMING (#79)"] }
+      { "name": "TEAM VRA", "drivers": ["MONTY (#36)", "KOLOSGAMING (#79)"] },
+      { "name": "DPR ACADEMY", "drivers": ["FYNNI (#86)"] },
+      { "name": "CROSSCOURT", "drivers": ["LUDDE (#43)", "RIKK (#21)"] }
     ],
     "calendar": [
       { "round": 1, "name": "Japanese Grand Prix", "circuit": "Suzuka Circuit", "date": "2027-01-02" },

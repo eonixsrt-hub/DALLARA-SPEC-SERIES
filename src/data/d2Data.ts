@@ -100,6 +100,28 @@ export const D2_TEAMS: D2Team[] = [
     colorsConfirmed: true,
     fantasyPrice: 21.5,
   },
+  {
+    id: 'dpr-academy',
+    name: 'DPR ACADEMY',
+    shortName: 'DPR',
+    type: 'Academy Team',
+    primaryColor: '#F97316',
+    secondaryColor: '#111318',
+    logoUrl: '/assets/aistudio/IMG_3624_aa06d5b9.jpeg',
+    colorsConfirmed: true,
+    fantasyPrice: 22.0,
+  },
+  {
+    id: 'crosscourt',
+    name: 'CROSSCOURT',
+    shortName: 'CCR',
+    type: 'Independent Team',
+    primaryColor: '#FF5F14',
+    secondaryColor: '#0018A8',
+    logoUrl: '/assets/aistudio/CrossCourt_Logo_UPDATED_e71ecde6.png',
+    colorsConfirmed: true,
+    fantasyPrice: 23.0,
+  },
 ];
 
 export const D2_DRIVERS: D2Driver[] = [
@@ -203,6 +225,35 @@ export const D2_DRIVERS: D2Driver[] = [
     teamId: 'team-vra',
     role: 'Main Driver',
     fantasyPrice: 20.5,
+  },
+
+  // DPR ACADEMY
+  {
+    id: 'd2-fynni',
+    name: 'FYNNI',
+    number: '86',
+    teamId: 'dpr-academy',
+    role: 'Main Driver',
+    academyAffiliation: 'DPR ACADEMY',
+    fantasyPrice: 21.5,
+  },
+
+  // CROSSCOURT
+  {
+    id: 'd2-ludde',
+    name: 'LUDDE',
+    number: '43',
+    teamId: 'crosscourt',
+    role: 'Main Driver',
+    fantasyPrice: 22.0,
+  },
+  {
+    id: 'd2-rikk',
+    name: 'RIKK',
+    number: '21',
+    teamId: 'crosscourt',
+    role: 'Main Driver',
+    fantasyPrice: 21.5,
   },
 ];
 
