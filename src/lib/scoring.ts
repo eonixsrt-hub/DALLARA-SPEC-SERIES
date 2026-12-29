@@ -747,7 +747,7 @@ export function computeDynamicFantasyPrices(
         else if (pos <= 5) step += 0.1;
         else if (pos <= 7) step -= 0.1;
         else step -= 0.3;
-      } else if (d.role !== 'Reserve') {
+      } else if (uniqueRace.length > 0 && d.role !== 'Reserve') {
         allPositions.push(null);
         step -= 0.2;
       }
@@ -757,7 +757,7 @@ export function computeDynamicFantasyPrices(
       if (r.fastestLapDriverId === d.id) step += 0.2;
 
       const minPrice = d.role === 'Reserve' ? 2.0 : Math.max(4.0, roundToTenth(d.fantasyPrice - 4.0));
-      const maxPrice = d.role === 'Reserve' ? Math.min(9.9, roundToTenth(d.fantasyPrice + 3.0)) : Math.min(40.0, roundToTenth(d.fantasyPrice + 6.0));
+      const maxPrice = d.role === 'Reserve' ? Math.min(40.0, roundToTenth(d.fantasyPrice + 3.0)) : Math.min(40.0, roundToTenth(d.fantasyPrice + 6.0));
       const nextPrice = roundToTenth(clamp(price + step, minPrice, maxPrice));
       lastDelta = roundToTenth(nextPrice - price);
       price = nextPrice;
@@ -799,15 +799,29 @@ export function computeDynamicFantasyPrices(
         roundPts += idx < RACE_POINTS.length ? RACE_POINTS[idx] : 0;
         if (bestPos === null || idx + 1 < bestPos) bestPos = idx + 1;
       });
-      bestPositions.push(bestPos);
+      if (uniqueRace.length > 0) {
+        bestPositions.push(bestPos);
+      }
 
       let step = 0;
-      if (roundPts >= 40) step = 0.8;
-      else if (roundPts >= 28) step = 0.5;
-      else if (roundPts >= 18) step = 0.3;
-      else if (roundPts >= 10) step = 0.1;
-      else if (roundPts >= 4) step = -0.1;
-      else step = -0.3;
+      if (uniqueRace.length > 0) {
+        if (roundPts >= 40) step = 0.8;
+        else if (roundPts >= 28) step = 0.5;
+        else if (roundPts >= 18) step = 0.3;
+        else if (roundPts >= 10) step = 0.1;
+        else if (roundPts >= 4) step = -0.1;
+        else step = -0.3;
+      } else {
+        // Sprint-only round: nudge upward for strong sprint finishes without penalising unrun feature races
+        const uniqueSprint = Array.from(new Set(r.sprintOrder));
+        let sprintPts = 0;
+        uniqueSprint.forEach((dId, idx) => {
+          if (!teamDriverIds.has(dId)) return;
+          sprintPts += idx < SPRINT_POINTS.length ? SPRINT_POINTS[idx] : 0;
+        });
+        if (sprintPts >= 10) step = 0.3;
+        else if (sprintPts >= 5) step = 0.1;
+      }
 
       const minPrice = Math.max(4.0, roundToTenth(t.fantasyPrice - 5.0));
       const maxPrice = Math.min(45.0, roundToTenth(t.fantasyPrice + 7.0));
@@ -902,7 +916,14 @@ export function computeDriverCareer(
   roundsList: RoundRef[]
 ): DriverCareerSummary {
   const published = [...results]
-    .filter((r) => r.published && (r.raceOrder.length > 0 || r.sprintOrder.length > 0))
+    .filter(
+      (r) =>
+        r.published &&
+        (r.raceOrder.length > 0 ||
+          r.sprintOrder.length > 0 ||
+          Boolean(r.poleDriverId) ||
+          Boolean(r.fastestLapDriverId))
+    )
     .sort((a, b) => a.roundNumber - b.roundNumber);
   const roundMap = new Map(roundsList.map((r) => [r.id, r]));
 
@@ -1004,7 +1025,14 @@ export function computeTeamCareer(
 ): TeamCareerSummary {
   const memberIds = new Set(driversList.filter((d) => d.teamId === teamId).map((d) => d.id));
   const published = [...results]
-    .filter((r) => r.published && (r.raceOrder.length > 0 || r.sprintOrder.length > 0))
+    .filter(
+      (r) =>
+        r.published &&
+        (r.raceOrder.length > 0 ||
+          r.sprintOrder.length > 0 ||
+          Boolean(r.poleDriverId) ||
+          Boolean(r.fastestLapDriverId))
+    )
     .sort((a, b) => a.roundNumber - b.roundNumber);
   const roundMap = new Map(roundsList.map((r) => [r.id, r]));
 

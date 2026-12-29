@@ -265,6 +265,23 @@ export interface WelcomeConfig {
   updatedAt?: unknown;
 }
 
+export type StoreCategory = 'clothing' | 'accessories';
+
+export interface StoreProduct {
+  id: string;
+  title: string;
+  description: string;
+  category: StoreCategory;
+  productUrl: string;
+  photos: string[]; // 1 to 3 photos (https:// URL or compressed data:image/... URL)
+  priceEur?: number; // optional base EUR price for display & Clothing VIP discount preview
+  active: boolean;
+  createdBy: string;
+  updatedBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export const ADMIN_EMAIL = 'eonixsrt@gmail.com';
 export const FANTASY_BUDGET = 100.0; // $100.0M salary cap
 export const APP_VERSION = 'Beta version 1.2';

@@ -160,9 +160,10 @@ export function D2RaceResultModal({
           </div>
           <button
             type="button"
+            disabled={saving}
             onClick={onClose}
             aria-label="Close round modal"
-            className="p-1.5 text-[#9AA3B2] hover:text-white rounded-sm cursor-pointer"
+            className="p-1.5 text-[#9AA3B2] hover:text-white disabled:opacity-40 rounded-sm cursor-pointer disabled:cursor-not-allowed"
           >
             <X className="w-5 h-5" />
           </button>

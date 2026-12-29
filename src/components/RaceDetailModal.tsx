@@ -141,9 +141,10 @@ export function RaceDetailModal({
           </div>
           <button
             type="button"
+            disabled={saving}
             onClick={onClose}
             aria-label="Close race weekend modal"
-            className="p-2 text-[#9AA3B2] hover:text-white rounded-md cursor-pointer"
+            className="p-2 text-[#9AA3B2] hover:text-white disabled:opacity-40 rounded-md cursor-pointer disabled:cursor-not-allowed"
           >
             <X className="w-5 h-5" />
           </button>

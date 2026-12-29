@@ -2,6 +2,7 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -43,6 +44,7 @@ import { SecretPaddock } from './components/SecretPaddock';
 import { SettingsPage } from './components/SettingsPage';
 import { SponsorsPage } from './components/SponsorsPage';
 import { StorePage } from './components/StorePage';
+import { SaveStoreProductInput } from './components/StoreProductModal';
 import {
   SaveDriverInput,
   SaveTeamInput,
@@ -101,6 +103,8 @@ import {
   RaceResult,
   RaceRound,
   SeasonArchive,
+  StoreCategory,
+  StoreProduct,
   TierMode,
   WelcomeConfig,
 } from './types/league';
@@ -225,6 +229,8 @@ function AppInner() {
   const [teamsSubTabOverride, setTeamsSubTabOverride] = useState<'rewards' | 'h2h' | 'archive' | null>(null);
   const [d2RequestedTab, setD2RequestedTab] = useState<D2Tab | null>(null);
   const [initialH2HDriverId, setInitialH2HDriverId] = useState<string | null>(null);
+  const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
+  const [storeInitialCategory, setStoreInitialCategory] = useState<'all' | StoreCategory | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [editorsOpen, setEditorsOpen] = useState(false);
   const [teamEditorOpen, setTeamEditorOpen] = useState(false);
@@ -502,6 +508,28 @@ function AppInner() {
       }
     };
 
+    const loadStoreProducts = async () => {
+      try {
+        const prodQuery = query(
+          collection(db, 'storeProducts'),
+          where('active', '==', true),
+          limit(50)
+        );
+        const snap = await getDocs(prodQuery);
+        const items: StoreProduct[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as StoreProduct);
+        });
+        setStoreProducts((prev) => {
+          const hidden = prev.filter((item) => !item.active);
+          const activeIds = new Set(items.map((item) => item.id));
+          return [...items, ...hidden.filter((item) => !activeIds.has(item.id))];
+        });
+      } catch (error) {
+        console.warn('Could not load storeProducts:', error);
+      }
+    };
+
     const rosterPromise = Promise.allSettled([
       loadTeamOverrides(),
       loadDriverOverrides(),
@@ -518,6 +546,7 @@ function AppInner() {
       rosterPromise,
       loadDotdVotes(),
       loadSeasonArchives(),
+      loadStoreProducts(),
     ]);
   }, []);
 
@@ -601,6 +630,32 @@ function AppInner() {
       cancelled = true;
     };
   }, [authReady, user]);
+
+  // Editors also fetch hidden storeProducts; non-editors only ever see active listings
+  useEffect(() => {
+    if (!authReady) return;
+    if (!isAdmin) {
+      setStoreProducts((prev) => prev.filter((item) => item.active));
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const snap = await getDocs(query(collection(db, 'storeProducts'), limit(50)));
+        if (cancelled) return;
+        const items: StoreProduct[] = [];
+        snap.forEach((docSnap) => {
+          items.push(docSnap.data() as StoreProduct);
+        });
+        setStoreProducts(items);
+      } catch (error) {
+        console.warn('Could not load admin storeProducts:', error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, isAdmin]);
 
   // Combine cloud articles (newest first) with official default Season 1 bulletins
   const allNews = useMemo(() => {
@@ -1339,6 +1394,106 @@ function AppInner() {
     }
   };
 
+  const handleSaveStoreProduct = async (payload: SaveStoreProductInput) => {
+    if (!user || !isAdmin) {
+      throw new Error('Only signed-in editors can manage store products.');
+    }
+    const path = `storeProducts/${payload.id}`;
+    const ref = doc(db, 'storeProducts', payload.id);
+    let docExists = false;
+    try {
+      const snap = await getDoc(ref);
+      docExists = snap.exists();
+      if (docExists) {
+        const existingData = snap.data() as Partial<StoreProduct>;
+        const updatePayload: Record<string, unknown> = {
+          title: payload.title,
+          description: payload.description,
+          category: payload.category,
+          productUrl: payload.productUrl,
+          photos: payload.photos.slice(0, 3),
+          active: payload.active,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+          priceEur:
+            typeof payload.priceEur === 'number' && Number.isFinite(payload.priceEur)
+              ? payload.priceEur
+              : deleteField(),
+        };
+        await updateDoc(ref, updatePayload);
+        const nextProduct: StoreProduct = {
+          id: payload.id,
+          title: payload.title,
+          description: payload.description,
+          category: payload.category,
+          productUrl: payload.productUrl,
+          photos: payload.photos.slice(0, 3),
+          active: payload.active,
+          createdBy: existingData.createdBy ?? user.uid,
+          updatedBy: user.uid,
+          ...(typeof payload.priceEur === 'number' && Number.isFinite(payload.priceEur)
+            ? { priceEur: payload.priceEur }
+            : {}),
+        };
+        setStoreProducts((prev) =>
+          prev.some((item) => item.id === payload.id)
+            ? prev.map((item) => (item.id === payload.id ? nextProduct : item))
+            : [nextProduct, ...prev]
+        );
+      } else {
+        const createPayload: Record<string, unknown> = {
+          id: payload.id,
+          title: payload.title,
+          description: payload.description,
+          category: payload.category,
+          productUrl: payload.productUrl,
+          photos: payload.photos.slice(0, 3),
+          active: payload.active,
+          createdBy: user.uid,
+          updatedBy: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          ...(typeof payload.priceEur === 'number' && Number.isFinite(payload.priceEur)
+            ? { priceEur: payload.priceEur }
+            : {}),
+        };
+        await setDoc(ref, createPayload);
+        const nextProduct: StoreProduct = {
+          id: payload.id,
+          title: payload.title,
+          description: payload.description,
+          category: payload.category,
+          productUrl: payload.productUrl,
+          photos: payload.photos.slice(0, 3),
+          active: payload.active,
+          createdBy: user.uid,
+          updatedBy: user.uid,
+          ...(typeof payload.priceEur === 'number' && Number.isFinite(payload.priceEur)
+            ? { priceEur: payload.priceEur }
+            : {}),
+        };
+        setStoreProducts((prev) => [nextProduct, ...prev]);
+      }
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        docExists ? OperationType.UPDATE : OperationType.CREATE,
+        path
+      );
+    }
+  };
+
+  const handleDeleteStoreProduct = async (productId: string) => {
+    if (!user || !isAdmin) return;
+    const path = `storeProducts/${productId}`;
+    try {
+      await deleteDoc(doc(db, 'storeProducts', productId));
+      setStoreProducts((prev) => prev.filter((item) => item.id !== productId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  };
+
   const handleVoteDotd = async (targetTier: TierMode, roundId: string, driverId: string) => {
     if (!user?.emailVerified) return;
     const voteKey = `${targetTier}_${roundId}_${user.uid}`;
@@ -2010,11 +2165,33 @@ function AppInner() {
               />
             )}
 
-            {activePage === 'store' && <StorePage teams={d1Roster.teams} />}
+            {activePage === 'store' && (
+              <StorePage
+                teams={d1Roster.teams}
+                products={storeProducts}
+                isAdmin={isAdmin}
+                initialCategory={storeInitialCategory}
+                onClearInitialCategory={() => setStoreInitialCategory(null)}
+                onSaveProduct={handleSaveStoreProduct}
+                onDeleteProduct={handleDeleteStoreProduct}
+                onOpenMembership={() => {
+                  setActivePage('membership');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            )}
 
             {activePage === 'sponsors' && <SponsorsPage />}
 
-            {activePage === 'membership' && <MembershipPage />}
+            {activePage === 'membership' && (
+              <MembershipPage
+                onOpenStoreClothing={() => {
+                  setStoreInitialCategory('clothing');
+                  setActivePage('store');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            )}
 
             {activePage === 'rules' && <RegulationsPage />}
 

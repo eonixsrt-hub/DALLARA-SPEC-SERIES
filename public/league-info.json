@@ -25,7 +25,7 @@
     "Clickable Driver and Team Career Cards",
     "$100.0M Fantasy League with 3 drivers, 1 constructor, 2x Captain, dynamic Market Mover pricing, and inspectable public leaderboards",
     "News bulletins with direct phone/device cover photo uploads",
-    "Store, Sponsors, Regulations §1–§17, VIP Premium Member Package (€3.00), Settings, and Bug Report Centre"
+    "Store (with editor-managed product slideshows and Clothing VIP discount preview), Sponsors, Regulations §1–§17, VIP Premium Member Package (€3.00 per month, no refunds), Settings, and Bug Report Centre"
   ],
   "dss1": {
     "schedule": "Sundays · 4:00 PM GMT",
@@ -57,7 +57,7 @@
     "teams": [
       { "name": "EÔNIX ACADEMY", "drivers": ["JASON (#33)", "ALLANSKI (#17)", "JEONSAUX (#44, Reserve)"] },
       { "name": "PALITH", "drivers": ["KAMI (#19)", "K. SZYMCZAK (#68)"] },
-      { "name": "BRAWN EGP", "drivers": ["VINNIE (#12)", "ASHACKELL (#5)"] },
+      { "name": "OVED ZULU", "drivers": ["PREZYDENT (#10)", "ASHACKELL (#5)"] },
       { "name": "LYNIX GP", "drivers": ["SALETTI (#14)", "MAURIXX (#41)"] },
       { "name": "TEAM VRA", "drivers": ["MONTY (#36)", "KOLOSGAMING (#79)"] },
       { "name": "DPR ACADEMY", "drivers": ["FYNNI (#86)"] },

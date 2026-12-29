@@ -550,15 +550,29 @@ export function HomePage({
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.1em] text-[#FF6B00]">
-                  VIP Access · €3.00
+                  VIP Access · €3.00 / month
                 </p>
-                <Crown className="w-4 h-4 text-[#FF6B00] shrink-0" />
+                <Crown className="w-4 h-4 text-[#F59E0B] shrink-0" />
               </div>
               <h3 className="font-display font-bold text-2xl text-[#F5F7FA] leading-tight">
                 {t(language, 'home.premiumPackage')}
               </h3>
-              <p className="text-xs text-[#9AA3B2] leading-relaxed">
-                Inside intel, live interview access, early event news, 25–30% off store drops, rewards, and your VIP badge.
+              <ul className="space-y-1 text-xs text-[#D1D7E0]">
+                <li className="flex items-start gap-2">
+                  <Crown className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" />
+                  <span>Insider intel &amp; early event announcements</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Crown className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" />
+                  <span>Driver &amp; team interview access + VIP badge</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Crown className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" />
+                  <span>25–30% off store clothing &amp; exclusive rewards</span>
+                </li>
+              </ul>
+              <p className="text-[11px] text-[#9AA3B2]">
+                Billed monthly · Cancel anytime · No refunds
               </p>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF6B00]">
                 {t(language, 'home.viewPackage')}

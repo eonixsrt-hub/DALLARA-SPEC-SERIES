@@ -1,4 +1,18 @@
-import { Check, Copy, Crown, Mail, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Award,
+  Check,
+  Copy,
+  Crown,
+  Mail,
+  Megaphone,
+  Mic,
+  ShieldAlert,
+  Sparkles,
+  Tag,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   CurrencyCode,
@@ -14,7 +28,21 @@ const FX_TARGETS = SUPPORTED_CURRENCIES.filter((c) => c.code !== 'EUR')
   .map((c) => c.code)
   .join(',');
 
-export function MembershipPage() {
+const PERK_ICONS = [
+  Sparkles,
+  Mic,
+  Megaphone,
+  Tag,
+  Award,
+  Crown,
+  Crown,
+];
+
+interface MembershipPageProps {
+  onOpenStoreClothing?: () => void;
+}
+
+export function MembershipPage({ onOpenStoreClothing }: MembershipPageProps) {
   const [selectedCurrency, setSelectedCurrency] = useState<CurrencyCode>('EUR');
   const [rates, setRates] =
     useState<Record<CurrencyCode, number>>(REFERENCE_EUR_RATES);
@@ -92,15 +120,23 @@ export function MembershipPage() {
   );
   const priceNote =
     selectedCurrency === 'EUR'
-      ? `${baseFormatted} EUR`
-      : `${baseFormatted} EUR (approx. ${selectedFormatted} ${selectedCurrency})`;
+      ? `${baseFormatted} EUR ${MEMBERSHIP_PACKAGE.billingPeriod}`
+      : `${baseFormatted} EUR ${MEMBERSHIP_PACKAGE.billingPeriod} (approx. ${selectedFormatted} ${selectedCurrency} ${MEMBERSHIP_PACKAGE.billingPeriod})`;
 
   const buildMailtoHref = () => {
     const subject = encodeURIComponent(
-      'Dallara Spec Series — Premium Membership Enquiry'
+      'Dallara Spec Series — Monthly VIP Membership Enquiry'
     );
     const body = encodeURIComponent(
-      `Hi Dallara Spec Series team,\n\nI would like to enquire about joining the ${MEMBERSHIP_PACKAGE.name} (${priceNote}) and find out how to sign up.\n\nName / Handle:\nPreferred Currency: ${selectedCurrency}\nPreferred Series (DSS1 / DSS2 / Both):\nQuestions:\n`
+      `Hi Dallara Spec Series team,\n\nI would like to enquire about joining the ${MEMBERSHIP_PACKAGE.name} (${priceNote}) and confirm I understand cancellations take effect at the end of the current paid month with no refunds.\n\nName / Handle:\nPreferred Currency: ${selectedCurrency}\nPreferred Series (DSS1 / DSS2 / Both):\nQuestions:\n`
+    );
+    return `mailto:${SPONSOR_CONTACT_EMAIL}?subject=${subject}&body=${body}`;
+  };
+
+  const buildCancelMailtoHref = () => {
+    const subject = encodeURIComponent('Cancel VIP Membership');
+    const body = encodeURIComponent(
+      `Hi Dallara Spec Series team,\n\nPlease cancel my monthly ${MEMBERSHIP_PACKAGE.name} before the next monthly renewal date. I understand my VIP access remains active until the end of the current paid month and that payments are non-refundable.\n\nAccount Name / Handle:\nAccount Email:\n`
     );
     return `mailto:${SPONSOR_CONTACT_EMAIL}?subject=${subject}&body=${body}`;
   };
@@ -110,12 +146,12 @@ export function MembershipPage() {
       <PageBanner
         kicker="Dallara Spec Series · VIP Access"
         title="Membership"
-        subtitle="Upgrade your Dallara Spec Series experience with insider paddock intel, live interview access, store discounts, rewards, and VIP status."
+        subtitle="Upgrade your Dallara Spec Series experience for €3.00 per month with insider paddock intel, live interview access, clothing discounts, rewards, and VIP status."
         rightSlot={
           <div className="inline-flex items-center gap-2.5 px-4 py-2.5 bg-[#0A0B0E]/90 border border-[#FF6B00]/50 rounded-sm">
-            <Crown className="w-4 h-4 text-[#FF6B00] shrink-0" />
+            <Crown className="w-4 h-4 text-[#F59E0B] shrink-0" />
             <span className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#F5F7FA]">
-              {MEMBERSHIP_PACKAGE.name} · {selectedFormatted}
+              {MEMBERSHIP_PACKAGE.name} · {selectedFormatted} {MEMBERSHIP_PACKAGE.billingShort}
             </span>
           </div>
         }
@@ -129,7 +165,7 @@ export function MembershipPage() {
               Membership Catalogue
             </h2>
             <span className="text-xs text-[#9AA3B2]">
-              Official VIP tier · Prices shown from €3.00 EUR
+              Official VIP tier · Billed monthly at €3.00 EUR per month · No refunds
             </span>
           </div>
 
@@ -137,12 +173,12 @@ export function MembershipPage() {
             <div className="h-1 w-full bg-[#FF6B00]" />
 
             <div className="grid grid-cols-1 lg:grid-cols-12">
-              {/* Left: Package Overview & Perks */}
+              {/* Left: Package Overview & Prominent VIP Perks */}
               <div className="lg:col-span-7 p-6 sm:p-8 space-y-6">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#FF6B00] inline-flex items-center gap-1.5 mb-1.5">
-                      <Crown className="w-3.5 h-3.5" />
+                      <Crown className="w-3.5 h-3.5 text-[#F59E0B]" />
                       {MEMBERSHIP_PACKAGE.tagline}
                     </p>
                     <h3 className="font-display-italic text-4xl sm:text-5xl uppercase text-[#F5F7FA] leading-none">
@@ -150,7 +186,7 @@ export function MembershipPage() {
                     </h3>
                   </div>
                   <span className="px-3 py-1 text-xs font-display italic font-bold tracking-[0.1em] uppercase rounded-sm border border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#F59E0B] shrink-0">
-                    VIP
+                    VIP · Monthly
                   </span>
                 </div>
 
@@ -158,46 +194,70 @@ export function MembershipPage() {
                   {MEMBERSHIP_PACKAGE.summary}
                 </p>
 
-                <div className="pt-5 border-t border-white/10 space-y-3">
-                  <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#9AA3B2]">
-                    Member Perks Included
-                  </p>
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-[#E2E6EE]">
-                    {MEMBERSHIP_PACKAGE.perks.map((perk) => (
-                      <li
-                        key={perk}
-                        className="flex items-start gap-2.5 bg-[#13151C] border border-white/8 rounded-sm px-3.5 py-3"
+                <div className="pt-5 border-t border-white/10 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-display italic font-bold text-sm tracking-[0.1em] uppercase text-[#F5F7FA] inline-flex items-center gap-2">
+                      <Crown className="w-4 h-4 text-[#F59E0B]" />
+                      All {MEMBERSHIP_PACKAGE.perks.length} VIP Member Perks Included
+                    </p>
+                    {onOpenStoreClothing && (
+                      <button
+                        type="button"
+                        onClick={onOpenStoreClothing}
+                        className="text-xs font-semibold text-[#FF6B00] hover:text-[#E05E00] inline-flex items-center gap-1 cursor-pointer transition-colors"
                       >
-                        <Crown className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
-                        <span className="leading-snug">{perk}</span>
-                      </li>
-                    ))}
+                        Preview clothing discount
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                    {MEMBERSHIP_PACKAGE.perks.map((perk, idx) => {
+                      const Icon = PERK_ICONS[idx % PERK_ICONS.length];
+                      return (
+                        <li
+                          key={perk.title}
+                          className="flex items-start gap-3 bg-[#13151C] border border-white/10 rounded-sm px-4 py-3.5"
+                        >
+                          <div className="w-7 h-7 rounded-sm bg-[#F59E0B]/15 border border-[#F59E0B]/35 flex items-center justify-center shrink-0 mt-0.5">
+                            <Icon className="w-3.5 h-3.5 text-[#F59E0B]" />
+                          </div>
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="font-semibold text-[#F5F7FA] leading-snug">
+                              {perk.title}
+                            </p>
+                            <p className="text-xs text-[#9AA3B2] leading-relaxed">
+                              {perk.detail}
+                            </p>
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               </div>
 
-              {/* Right: Pricing & Multi-Currency Converter */}
+              {/* Right: Monthly Pricing & Multi-Currency Converter */}
               <div className="lg:col-span-5 bg-[#0A0B0E] border-t lg:border-t-0 lg:border-l border-white/10 p-6 sm:p-8 flex flex-col justify-between gap-6">
                 <div className="space-y-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#FF6B00]">
-                        VIP Membership Price
-                      </p>
-                      <div className="flex items-baseline gap-2.5 mt-1">
-                        <span className="font-mono-num text-5xl font-bold text-[#F5F7FA] leading-none">
-                          {selectedFormatted}
-                        </span>
-                        <span className="text-xs font-mono-num text-[#9AA3B2]">
-                          {selectedCurrency}
-                        </span>
-                      </div>
-                      {selectedCurrency !== 'EUR' && (
-                        <p className="text-xs font-mono-num text-[#9AA3B2] mt-1.5">
-                          Base price: {baseFormatted} EUR
-                        </p>
-                      )}
+                  <div>
+                    <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#FF6B00]">
+                      Monthly VIP Membership Price
+                    </p>
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-1.5">
+                      <span className="font-mono-num text-5xl font-bold text-[#F5F7FA] leading-none">
+                        {selectedFormatted}
+                      </span>
+                      <span className="font-display italic font-bold text-lg uppercase text-[#F59E0B]">
+                        {MEMBERSHIP_PACKAGE.billingPeriod}
+                      </span>
                     </div>
+                    <p className="text-xs font-mono-num text-[#9AA3B2] mt-2">
+                      {selectedCurrency === 'EUR'
+                        ? 'Billed monthly in EUR · Cancel anytime · No refunds'
+                        : `Base price: ${baseFormatted} EUR ${MEMBERSHIP_PACKAGE.billingPeriod} · Cancel anytime · No refunds`}
+                    </p>
                   </div>
 
                   <div className="space-y-2">
@@ -225,7 +285,7 @@ export function MembershipPage() {
 
                   <div className="space-y-2">
                     <p className="font-display italic font-bold text-[11px] tracking-[0.1em] uppercase text-[#9AA3B2]">
-                      Other Currencies
+                      Other Currencies (per month)
                     </p>
                     <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2">
                       {SUPPORTED_CURRENCIES.filter(
@@ -241,18 +301,30 @@ export function MembershipPage() {
                           <span className="text-xs tracking-[0.06em] uppercase text-[#9AA3B2]">
                             {cur.code}
                           </span>
-                          <span className="font-mono-num text-sm text-[#F5F7FA] font-semibold">
+                          <span className="font-mono-num text-xs sm:text-sm text-[#F5F7FA] font-semibold">
                             {formatCurrencyAmount(
                               MEMBERSHIP_PACKAGE.priceEur,
                               cur.code,
                               rates
                             )}
+                            <span className="text-[10px] font-normal text-[#9AA3B2] ml-0.5">
+                              /mo
+                            </span>
                           </span>
                         </button>
                       ))}
                     </div>
                     <p className="text-[11px] text-[#8E97A8] pt-1">
-                      Conversions from €3.00 EUR are approximate mid-market equivalents.
+                      Conversions from €3.00 EUR per month are approximate mid-market equivalents.
+                    </p>
+                  </div>
+
+                  {/* Quick inline No Refunds callout */}
+                  <div className="flex items-start gap-2.5 p-3 rounded-sm border border-[#F59E0B]/40 bg-[#F59E0B]/10">
+                    <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
+                    <p className="text-xs text-[#E2E6EE] leading-relaxed">
+                      <strong className="font-semibold text-[#F59E0B]">No refunds:</strong>{' '}
+                      Recurring monthly billing. Cancel any time before renewal; all payments are final and non-refundable.
                     </p>
                   </div>
                 </div>
@@ -288,6 +360,80 @@ export function MembershipPage() {
             </div>
           </div>
         </section>
+
+        {/* Cancellation Process & Strict No-Refund Policy */}
+        <section className="border border-white/12 bg-[#0E1015] rounded-sm p-6 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
+            <div className="space-y-1">
+              <p className="font-display italic font-bold text-xs tracking-[0.12em] uppercase text-[#FF6B00]">
+                Billing &amp; Terms
+              </p>
+              <h2 className="font-display-italic text-2xl sm:text-3xl uppercase text-[#F5F7FA] leading-none">
+                How to Cancel &amp; Refund Policy
+              </h2>
+            </div>
+            <span className="px-3 py-1 text-xs font-display italic font-bold tracking-[0.08em] uppercase rounded-sm border border-red-500/40 bg-red-500/10 text-[#F5F7FA]">
+              No Refunds
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <ol className="lg:col-span-7 space-y-3">
+              {MEMBERSHIP_PACKAGE.cancellationSteps.map((step, idx) => (
+                <li
+                  key={step}
+                  className="flex items-start gap-3.5 p-4 bg-[#13151C] border border-white/10 rounded-sm"
+                >
+                  <span className="w-7 h-7 rounded-sm bg-[#FF6B00]/15 border border-[#FF6B00]/40 text-[#FF6B00] font-mono-num text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    {idx + 1}
+                  </span>
+                  <p className="text-sm text-[#D1D7E0] leading-relaxed">{step}</p>
+                </li>
+              ))}
+            </ol>
+
+            <div className="lg:col-span-5 space-y-4">
+              <div className="border border-red-500/35 bg-red-500/10 rounded-sm p-5 space-y-2.5">
+                <div className="flex items-center gap-2 text-[#F5F7FA]">
+                  <ShieldAlert className="w-5 h-5 text-[#FF6B00] shrink-0" />
+                  <h3 className="font-display-italic text-xl uppercase leading-none">
+                    No Refunds Policy
+                  </h3>
+                </div>
+                <p className="text-sm text-[#E2E6EE] leading-relaxed">
+                  {MEMBERSHIP_PACKAGE.noRefundNotice}
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <a
+                  href={buildCancelMailtoHref()}
+                  className="flex-1 py-2.5 px-4 bg-[#1A1E27] hover:bg-[#232936] border border-white/15 text-[#F5F7FA] text-xs font-semibold rounded-sm inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#FF6B00]" />
+                  Request Cancellation
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  className="py-2.5 px-4 bg-[#0A0B0E] hover:bg-[#14161D] border border-white/12 text-[#D1D7E0] text-xs font-semibold rounded-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  {copiedEmail ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy Email
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
 
       {/* Membership Enquiry Modal */}
@@ -308,7 +454,7 @@ export function MembershipPage() {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="font-display italic font-bold text-xs tracking-[0.1em] uppercase text-[#F59E0B]">
-                    Membership Enquiry · {MEMBERSHIP_PACKAGE.seriesScope}
+                    Monthly Enquiry · {MEMBERSHIP_PACKAGE.seriesScope}
                   </p>
                   <h3
                     id="membership-modal-title"
@@ -329,6 +475,10 @@ export function MembershipPage() {
 
               <p className="text-sm text-[#B6BDC9] leading-relaxed">
                 Register your interest in the {MEMBERSHIP_PACKAGE.name} ({priceNote}). Email league management for sign-up instructions, launch dates, and VIP badge details.
+              </p>
+
+              <p className="text-xs text-[#E2E6EE] p-3 rounded-sm border border-[#F59E0B]/40 bg-[#F59E0B]/10 leading-relaxed">
+                Billed monthly. You can cancel anytime before your next renewal by emailing {SPONSOR_CONTACT_EMAIL} — <strong className="text-[#F59E0B]">no refunds</strong> apply for paid months.
               </p>
 
               <div className="border border-white/10 bg-[#0A0B0E] rounded-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

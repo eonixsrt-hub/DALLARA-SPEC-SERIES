@@ -25,7 +25,7 @@
 - **Head-to-Head & Season Archive:** Side-by-side driver comparison across qualifying, finishes, wins, podiums, poles, fastest laps, and points, plus a Season Archive / Hall of Fame for preserving completed championship seasons.
 - **Fantasy League (DSS1 & DSS2):** Build a squad inside a $100.0M salary cap (3 drivers + 1 constructor, plus a 2x Captain multiplier). Points calculate automatically from official race results, driver and constructor values shift dynamically as Market Movers after each round, and managers can expand any public leaderboard row to inspect other managers’ full lineups.
 - **Store & Sponsors:** Official championship store catalogue and sponsorship opportunities.
-- **Premium Member Package (VIP):** €3.00 membership (with live currency conversions) offering insider intel, interview access, early event announcements, 25–30% store discounts, possible rewards, badges, and a VIP badge.
+- **Premium Member Package (VIP):** €3.00 per month membership (with live currency conversions) offering insider intel, interview access, early event announcements, 25–30% clothing discounts (preview under Store → Clothing), possible rewards, badges, and a VIP badge. Cancel anytime by email before renewal; strictly no refunds.
 - **Regulations:** Complete sporting and technical rulebook covering DSS1 and DSS2.
 - **Settings:** Custom app and PWA install icon styles (Carbon Black, Racing Orange, Multi-Coloured, Pride Flag, Black Lives Matter), local username and avatar, device notification preferences, Dark/Light Mode, text scaling, and 176 searchable country/language options with crisp SVG flags.
 - **Bug Report Centre:** Signed-in issue reporting and tracking, plus a triage queue for the league owner and delegated editors.

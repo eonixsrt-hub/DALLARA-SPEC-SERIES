@@ -94,14 +94,23 @@ export const SPONSOR_CATEGORIES: { id: SponsorCategory; label: string }[] = [
   { id: 'community', label: 'FANTASY & COMMUNITY' },
 ];
 
+export interface MembershipPerk {
+  title: string;
+  detail: string;
+}
+
 export interface MembershipPackage {
   id: string;
   name: string;
   tagline: string;
   seriesScope: string;
   priceEur: number;
+  billingPeriod: string;
+  billingShort: string;
   summary: string;
-  perks: string[];
+  perks: MembershipPerk[];
+  cancellationSteps: string[];
+  noRefundNotice: string;
   accentColor: string;
 }
 
@@ -111,17 +120,47 @@ export const MEMBERSHIP_PACKAGE: MembershipPackage = {
   tagline: 'VIP Membership · DSS1 & DSS2',
   seriesScope: 'DSS1 & DSS2',
   priceEur: 3,
+  billingPeriod: 'per month',
+  billingShort: '/ month',
   summary:
-    'A paid membership for dedicated Dallara Spec Series fans who want insider paddock access, live interview participation, early event intel, store savings, and VIP status.',
+    'A monthly paid membership for dedicated Dallara Spec Series fans who want insider paddock access, live interview participation, early event intel, clothing discounts, rewards, and VIP status.',
   perks: [
-    'Inside information and behind-the-scenes league updates',
-    'Join in on driver and team interviews',
-    'First-to-know intel on upcoming events and announcements',
-    '25–30% off store items, price drops, and sales',
-    'Eligibility for exclusive rewards and giveaways',
-    'Special community badges recognising your membership',
-    'Exclusive VIP badge and VIP member access',
+    {
+      title: 'Insider Paddock Intel',
+      detail: 'Inside information and behind-the-scenes league updates before public release.',
+    },
+    {
+      title: 'Live Interview Access',
+      detail: 'Join in on driver and team interviews across DSS1 and DSS2 weekends.',
+    },
+    {
+      title: 'Early Event Announcements',
+      detail: 'First-to-know intel on upcoming events, calendars, and announcements.',
+    },
+    {
+      title: '25–30% Off Store Clothing',
+      detail: 'Save 25–30% on eligible store clothing drops and sales (preview under Store → Clothing).',
+    },
+    {
+      title: 'Exclusive Rewards & Giveaways',
+      detail: 'Eligibility for member-only rewards, drops, and community giveaways.',
+    },
+    {
+      title: 'Member Community Badges',
+      detail: 'Special community badges recognising your ongoing monthly support.',
+    },
+    {
+      title: 'VIP Badge & VIP Access',
+      detail: 'Stand out with an exclusive VIP badge and VIP member access.',
+    },
   ],
+  cancellationSteps: [
+    'Email eonixsrt@gmail.com with the subject "Cancel VIP Membership" and include your account name or email address.',
+    'League management confirms your cancellation before your next monthly renewal date.',
+    'Your VIP badge and perks stay active until the end of the current paid month, after which billing stops.',
+  ],
+  noRefundNotice:
+    'All monthly membership payments are final and non-refundable. Partial months, unused time, or cancellations sent after a monthly renewal date are not eligible for refunds or credits.',
   accentColor: '#F59E0B',
 };
 

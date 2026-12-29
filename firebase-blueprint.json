@@ -834,6 +834,84 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "StoreProduct": {
+      "title": "StoreProduct",
+      "description": "Official league shop product listing with up to 3 photos, external https product link, imported description, optional EUR price, and visibility flag.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "category": {
+          "type": "string",
+          "enum": ["clothing", "accessories"]
+        },
+        "productUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500
+        },
+        "photos": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "maxLength": 160000
+          }
+        },
+        "priceEur": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "category",
+        "productUrl",
+        "photos",
+        "active",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -888,6 +966,10 @@
     "/siteConfig/{configId}": {
       "schema": { "$ref": "#/entities/WelcomeConfig" },
       "description": "Public standalone opening welcome page configuration."
+    },
+    "/storeProducts/{productId}": {
+      "schema": { "$ref": "#/entities/StoreProduct" },
+      "description": "Editor-managed Paddock Store product listings (public read for active items, admin/editor write)."
     }
   }
 }

@@ -219,6 +219,13 @@ export function mergeD2Roster(
   }
 
   const activeTeamIds = new Set(teams.map((t) => t.id));
+  const resolveTeamId = (teamId: string): string =>
+    teamId === 'brawn-egp' &&
+    !activeTeamIds.has('brawn-egp') &&
+    activeTeamIds.has('oved-zulu')
+      ? 'oved-zulu'
+      : teamId;
+
   const drivers: D2Driver[] = [];
   const seenDriverIds = new Set<string>();
 
@@ -233,7 +240,7 @@ export function mergeD2Roster(
           id: base.id,
           name: ov.name,
           number: ov.number || 'TBC',
-          teamId: ov.teamId,
+          teamId: resolveTeamId(ov.teamId),
           role,
           academyAffiliation: ov.academyAffiliation || undefined,
           fantasyPrice: ov.fantasyPrice,
@@ -246,12 +253,13 @@ export function mergeD2Roster(
 
   for (const ov of driverMap.values()) {
     if (seenDriverIds.has(ov.driverId) || !ov.active) continue;
-    if (!activeTeamIds.has(ov.teamId)) continue;
+    const resolvedTeamId = resolveTeamId(ov.teamId);
+    if (!activeTeamIds.has(resolvedTeamId)) continue;
     drivers.push({
       id: ov.driverId,
       name: ov.name,
       number: ov.number || 'TBC',
-      teamId: ov.teamId,
+      teamId: resolvedTeamId,
       role: ov.role === 'Reserve' ? 'Reserve' : 'Main Driver',
       academyAffiliation: ov.academyAffiliation || undefined,
       fantasyPrice: ov.fantasyPrice,

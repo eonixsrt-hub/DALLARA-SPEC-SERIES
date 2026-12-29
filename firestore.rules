@@ -403,6 +403,41 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidStorePhoto(url) {
+      return url is string && (
+        (url.size() <= 500 && url.matches('^https://.*')) ||
+        (url.size() <= 160000 && url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
+    // Validation blueprint: StoreProduct (public read for active items; admin/editor write)
+    function isValidStoreProduct(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'category', 'productUrl',
+          'photos', 'active', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'productUrl',
+          'photos', 'priceEur', 'active', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() >= 2 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() <= 1200 &&
+        data.category in ['clothing', 'accessories'] &&
+        data.productUrl is string && data.productUrl.size() >= 10 && data.productUrl.size() <= 500 &&
+        data.productUrl.matches('^https://.*') &&
+        data.photos is list && data.photos.size() >= 1 && data.photos.size() <= 3 &&
+        isValidStorePhoto(data.photos[0]) &&
+        (data.photos.size() < 2 || isValidStorePhoto(data.photos[1])) &&
+        (data.photos.size() < 3 || isValidStorePhoto(data.photos[2])) &&
+        (!('priceEur' in data) || (data.priceEur is number && data.priceEur >= 0 && data.priceEur <= 5000)) &&
+        data.active is bool &&
+        data.createdBy is string && data.createdBy.size() >= 6 && data.createdBy.size() <= 128 &&
+        data.updatedBy is string && data.updatedBy.size() >= 6 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Admin registry (owner manages editors; editors may read own entry only)
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (isOwner(adminUid) || isOwnerEmail());
@@ -688,6 +723,29 @@ service cloud.firestore {
           'updatedBy', 'updatedAt'
         ]);
       allow delete: if isAdmin() && configId == 'welcome';
+    }
+
+    // Store products: public read for active listings; verified admin/editor write
+    match /storeProducts/{productId} {
+      allow get: if isValidId(productId) && (isAdmin() || (resource != null && resource.data.active == true));
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(productId) && isValidStoreProduct(incoming()) &&
+        incoming().id == productId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(productId) && isValidStoreProduct(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'productUrl',
+          'photos', 'priceEur', 'active', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(productId);
     }
   }
 }

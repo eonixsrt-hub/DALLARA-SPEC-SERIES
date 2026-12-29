@@ -54,12 +54,28 @@ function formatDelta(delta: number): string {
 
 type FantasyTab = 'builder' | 'leaderboard' | 'rules';
 
+function getBadgeTextColor(hex: string): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return '#FFFFFF';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '#FFFFFF';
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.62 ? '#0A0B0E' : '#FFFFFF';
+}
+
 function D2Badge({ team }: { team: D2Team }) {
   if (team.logoUrl) {
-    const isWhiteBg = team.id === 'brawn-egp' || team.id === 'lynix-gp';
-    const isContain = isWhiteBg || team.id === 'palith' || team.id === 'crosscourt';
+    const isWhiteBg = team.id === 'lynix-gp';
+    const isContain =
+      isWhiteBg ||
+      team.id === 'palith' ||
+      team.id === 'crosscourt' ||
+      team.id === 'oved-zulu';
     return (
       <div
+        data-keep-dark={!isWhiteBg ? '' : undefined}
         className={`w-8 h-8 rounded-sm border border-white/15 overflow-hidden shrink-0 ${
           isWhiteBg ? 'bg-white' : 'bg-[#0A0B0E]'
         }`}
@@ -77,7 +93,7 @@ function D2Badge({ team }: { team: D2Team }) {
       className="w-8 h-8 rounded-sm border border-white/15 shrink-0 flex items-center justify-center font-display italic font-bold text-[10px]"
       style={{
         backgroundColor: team.primaryColor,
-        color: team.primaryColor === '#C8F904' ? '#0A0B0E' : '#FFFFFF',
+        color: getBadgeTextColor(team.primaryColor),
       }}
     >
       {team.shortName}
